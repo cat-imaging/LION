@@ -11,10 +11,10 @@ Run on a GPU machine with both backends installed:
 
     python scripts/tigre_vs_tomosipo.py --out tigre_vs_tomosipo
 
-1. Conventions: which TIGRE angle sign, angle offset and detector direction
-   give tomosipo's sinograms for the same LION geometry (fan and parallel).
-   The best is used for the rest, and printed: if it isn't the one in
-   ``LION/operators/ct/_tigre.py``, that file needs it.
+1. Conventions: LION's geometry is TIGRE's; tomosipo's operator gets the
+   angles + TOMOSIPO_ANGLE_OFFSET. Checks which offset gives TIGRE's
+   sinograms (fan and parallel); if it isn't LION's, CTProjectionOp.py
+   needs it.
 2. Agreement, on LION's geometries: projections, backprojections, FDK (also
    against ``tigre.algorithms.fdk``/``fbp``), and each backend's adjointness.
 3. Speed and memory over batch sizes: projection, backprojection, FDK, and
@@ -33,7 +33,8 @@ import time
 import numpy as np
 import torch
 
-from LION.operators.ct import CTProjectionOp, Geometry, _tigre, fdk
+from LION.data_loaders.deteCT import deteCT
+from LION.operators.ct import CTProjectionOp, Geometry, fdk
 
 
 def phantom(shape, seed=0):
@@ -77,34 +78,32 @@ def small(mode):
 
 
 def conventions():
-    """Rel. error of TIGRE's projections against tomosipo's for each
-    convention; sets the best in ``_tigre``."""
+    """Rel. error of tomosipo's projections, for each angle offset, against
+    TIGRE's (LION's convention); prints the best and the one LION uses."""
+    import LION.operators.ct.CTProjectionOp as ctop
+
     rows, best = [], {}
-    defaults = (_tigre.ANGLE_SIGN, _tigre.ANGLE_OFFSET, _tigre.FLIP_U)
+    used = ctop.TOMOSIPO_ANGLE_OFFSET
     for mode in ("fan", "parallel"):
         geometry = small(mode)
         x = phantom(geometry.image_shape)
-        reference = CTProjectionOp(with_backend(geometry, "tomosipo"))(x)
+        reference = CTProjectionOp(with_backend(geometry, "tigre"))(x)
         errors = {}
-        for sign, offset, flip in itertools.product(
-            (1.0, -1.0), (0.0, np.pi / 2, np.pi, -np.pi / 2), (False, True)
-        ):
-            _tigre.ANGLE_SIGN, _tigre.ANGLE_OFFSET, _tigre.FLIP_U = sign, offset, flip
-            sino = CTProjectionOp(with_backend(geometry, "tigre"))(x)
-            errors[(sign, offset, flip)] = rel(sino, reference)
-            rows.append((mode, sign, offset, flip, errors[(sign, offset, flip)]))
+        for offset in (0.0, np.pi / 2, np.pi, -np.pi / 2):
+            ctop.TOMOSIPO_ANGLE_OFFSET = offset
+            sino = CTProjectionOp(with_backend(geometry, "tomosipo"))(x)
+            errors[offset] = rel(sino, reference)
+            rows.append((mode, offset, errors[offset]))
         best[mode] = min(errors, key=errors.get)
-    print("\n# Conventions (rel. error of TIGRE's sinogram against tomosipo's)")
-    print(f"{'mode':9} {'sign':>5} {'offset':>8} {'flip_u':>6} {'rel err':>9}")
-    for mode, sign, offset, flip, err in sorted(rows, key=lambda r: (r[0], r[4])):
-        print(f"{mode:9} {sign:5.0f} {offset:8.4f} {str(flip):>6} {err:9.2e}")
-    if best["fan"] != best["parallel"]:
-        print(f"!! fan and parallel disagree: {best}")
-    chosen = best["fan"]
-    print(f"best: ANGLE_SIGN={chosen[0]}, ANGLE_OFFSET={chosen[1]}, FLIP_U={chosen[2]}")
-    print(f"in _tigre.py: {defaults}" + ("" if chosen == defaults else "  <-- CHANGE"))
-    _tigre.ANGLE_SIGN, _tigre.ANGLE_OFFSET, _tigre.FLIP_U = chosen
-    return {"rows": rows, "best": {k: list(v) for k, v in best.items()}}
+    ctop.TOMOSIPO_ANGLE_OFFSET = used
+    print("\n# Conventions (rel. error of tomosipo's sinogram against TIGRE's)")
+    for mode, offset, err in rows:
+        print(f"{mode:9} offset {offset:8.4f}  {err:9.2e}")
+    print(
+        f"best: {best}; LION uses {used}"
+        + ("" if set(best.values()) == {used} else "  <-- CHANGE")
+    )
+    return {"rows": rows, "best": best, "used": used}
 
 
 def adjointness(op, x):
@@ -120,6 +119,7 @@ def agreement(out):
         "fan sparse view (50 angles)": Geometry.sparse_view_parameters(),
         "fan limited angle (60 deg)": Geometry.sparse_angle_parameters(),
         "parallel default (512)": Geometry.parallel_default_parameters(),
+        "2DeteCT (image_pos [0, -1, -1])": deteCT.get_default_geometry(),
     }
     results, images = {}, {}
     print("\n# Agreement (relative errors)")
@@ -145,10 +145,7 @@ def agreement(out):
         ts_bp, tg_bp = ts_op.adjoint(y), tg_op.adjoint(y)
         ts_fdk, tg_fdk = fdk(ts_sino, ts_op), fdk(ts_sino, tg_op)
         # TIGRE's own FDK/FBP, on the same (tomosipo) sinogram
-        proj = ts_sino.permute(1, 0, 2)
-        if _tigre.FLIP_U:
-            proj = proj.flip(-1)
-        proj = proj.contiguous().cpu().numpy()
+        proj = ts_sino.permute(1, 0, 2).contiguous().cpu().numpy()
         algorithm = (
             tigre.algorithms.fdk if geometry.mode == "fan" else tigre.algorithms.fbp
         )

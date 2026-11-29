@@ -24,6 +24,14 @@ with 0.2.0 don't load.
   `Operator.backend` says which library computes an operator. SIRT and TV-min
   need tomosipo (for now). `LION.operators.ct.tigre_algorithm` runs any of
   TIGRE's algorithms (`tigre.algorithms`) on LION's sinograms and geometry.
+- **LION's CT geometry follows TIGRE's conventions**, whatever the backend:
+  at angle 0 the source is on +x (it was tomosipo's -y), counter-clockwise;
+  tomosipo's operator gets the angles + pi/2. The same angles now describe
+  views a quarter turn earlier: full scans give the same images, simulated
+  sinograms start a quarter turn later, and the limited-angle presets cover
+  an arc rotated by 90 degrees. 2DeteCT's angles are converted
+  (`-linspace + pi/2`, was `+ pi`), so its sinograms and reconstructions
+  don't change.
 - **Records** (`metadata.md`; #271–#298, #311, #312):
   - every saved model is a spec (the call that makes it again), read with
     torch's safe loader;

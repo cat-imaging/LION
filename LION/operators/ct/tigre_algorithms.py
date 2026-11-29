@@ -14,7 +14,6 @@ import copy
 import numpy as np
 import torch
 
-from LION.operators.ct import _tigre
 from LION.operators.ct._batching import batched_reconstruction
 from LION.operators.ct.CTProjectionOp import CTProjectionOp
 from LION.operators.ct.ct_geometry import Geometry
@@ -50,8 +49,6 @@ def tigre_algorithm(
     tigre_op = CTProjectionOp(copy.deepcopy(geometry), backend="tigre")
 
     def recon_fn(op, sino_i, i):
-        if _tigre.FLIP_U:
-            sino_i = sino_i.flip(-1)
         proj = sino_i.permute(1, 0, 2).detach().to(torch.float32).cpu().numpy()
         image = algorithm(
             np.ascontiguousarray(proj), op._tigre_geo, op._tigre_angles, **kwargs

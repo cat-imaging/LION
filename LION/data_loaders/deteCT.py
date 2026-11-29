@@ -281,7 +281,8 @@ class deteCT(LIONDataset):
             image_shape=[1, 1024, 1024],
             image_size=[1, 1024, 1024],
             image_pos=[0, -1, -1],
-            angles=-np.linspace(0, 2 * np.pi, 3600, endpoint=False) + np.pi,
+            # clockwise, from pi/2 (LION's angles are TIGRE's)
+            angles=-np.linspace(0, 2 * np.pi, 3600, endpoint=False) + np.pi / 2,
         )
 
     @staticmethod

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Literal
 
+import numpy as np
 import torch
 
 from LION.operators.ct import _tigre
@@ -127,9 +128,18 @@ class CTProjectionOp(Operator):
         return (n_v, len(self.geometry.angles), n_u)
 
 
+#: LION's (TIGRE's) angle ``a`` is tomosipo's ``a + TOMOSIPO_ANGLE_OFFSET``:
+#: at angle 0, TIGRE's source is on +x and tomosipo's (astra's) on -y; both
+#: rotate counter-clockwise around z, with the same detector direction and
+#: image axes (checked against each other on a GPU, 29 Nov 2026).
+TOMOSIPO_ANGLE_OFFSET = np.pi / 2
+
+
 def _tomosipo_operator(geometry: Geometry):
-    """The tomosipo operator of a LION CT ``geometry``."""
+    """The tomosipo operator of a LION CT ``geometry``, in tomosipo's
+    angles."""
     ts = import_tomosipo("tomosipo", "CTProjectionOp")
+    angles = np.asarray(geometry.angles, dtype=float) + TOMOSIPO_ANGLE_OFFSET
     vg = ts.volume(
         shape=geometry.image_shape,
         size=geometry.image_size,
@@ -137,7 +147,7 @@ def _tomosipo_operator(geometry: Geometry):
     )
     if geometry.mode == "fan":
         pg = ts.cone(
-            angles=geometry.angles,
+            angles=angles,
             shape=geometry.detector_shape,
             size=geometry.detector_size,
             src_orig_dist=geometry.dso,
@@ -145,7 +155,7 @@ def _tomosipo_operator(geometry: Geometry):
         )
     else:
         pg = ts.parallel(
-            angles=geometry.angles,
+            angles=angles,
             shape=geometry.detector_shape,
             size=geometry.detector_size,
         )

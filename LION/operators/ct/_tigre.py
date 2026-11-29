@@ -8,11 +8,10 @@
 projection and backprojection in LION's layout, their autograd functions, and
 the filtering of FDK.
 
-LION's layout (tomosipo's): an image is ``(z, y, x)``, the same as TIGRE's; a
-sinogram is ``(v, angles, u)``, TIGRE's is ``(angles, v, u)``. The angles and
-the detector direction are converted so that the same LION ``Geometry`` gives
-the same sinogram with either backend (``ANGLE_SIGN``, ``ANGLE_OFFSET``,
-``FLIP_U``).
+LION's geometry is TIGRE's: the same angles, positions and directions, so
+nothing is converted but the layout. An image is ``(z, y, x)`` in both; a
+sinogram is ``(v, angles, u)`` in LION and ``(angles, v, u)`` in TIGRE (for 2D
+sinograms, one detector row, the two hold the same memory: no copy).
 
 CUDA tensors stay on their GPU (TIGRE >= 3.3.0); tensors on the CPU go through
 NumPy, on all GPUs.
@@ -24,14 +23,6 @@ import numpy as np
 import torch
 
 from LION.utils.tigre_import import import_tigre
-
-#: LION's angle ``a`` is TIGRE's ``ANGLE_SIGN * a + ANGLE_OFFSET``. At angle 0,
-#: tomosipo (astra) has its source on -y and TIGRE on +x; both rotate
-#: counter-clockwise around z.
-ANGLE_SIGN = 1.0
-ANGLE_OFFSET = -np.pi / 2
-#: Whether TIGRE's detector columns (u) run the other way from tomosipo's.
-FLIP_U = False
 
 
 def tigre_geometry(geometry):
@@ -60,8 +51,7 @@ def tigre_geometry(geometry):
     geo.rotDetector = np.array([0.0, 0.0, 0.0])
     geo.COR = 0.0
     geo.accuracy = 0.5
-    angles = ANGLE_SIGN * np.asarray(geometry.angles, dtype=float) + ANGLE_OFFSET
-    return geo, angles
+    return geo, np.asarray(geometry.angles, dtype=float)
 
 
 def _apply_per_sample(fn, x: torch.Tensor, sample_dims: int) -> torch.Tensor:
@@ -90,10 +80,7 @@ def project(op, x: torch.Tensor) -> torch.Tensor:
 
     def one(image):
         sino = _call(tigre.Ax, image, op._tigre_geo, op._tigre_angles)
-        sino = sino.permute(1, 0, 2)  # (angles, v, u) -> (v, angles, u)
-        if FLIP_U:
-            sino = sino.flip(-1)
-        return sino.contiguous()
+        return sino.permute(1, 0, 2).contiguous()  # (angles, v, u) -> (v, angles, u)
 
     return _apply_per_sample(one, x, 3)
 
@@ -122,8 +109,6 @@ def backproject(
         scale = matched_scale(op.geometry)
 
     def one(sino):
-        if FLIP_U:
-            sino = sino.flip(-1)
         sino = sino.permute(1, 0, 2).contiguous()  # (v, angles, u) -> (angles, v, u)
         image = _call(
             tigre.Atb, sino, op._tigre_geo, op._tigre_angles, backprojection_type

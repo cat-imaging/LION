@@ -77,6 +77,13 @@ class Geometry(OperatorParameters):
     third one when it is read, so it is never out of date when the others
     change, e.g. ``geo = Geometry.default_parameters(); geo.image_shape = ...``.
 
+    **Conventions: TIGRE's**, whatever the backend (tomosipo's operator gets
+    them converted). Lengths in mm. The image is ``(z, y, x)``, centred at
+    ``image_pos`` (mm, also ``(z, y, x)``); the rotation axis is z. ``angles``
+    (radians): at angle 0 the source is on the +x axis, and the detector's
+    centre on -x; angles increase counter-clockwise. Sinograms are
+    ``(detector rows, angles, detector columns)``.
+
     ``backend``: the library that computes its operator, "tomosipo" or
     "tigre"; ``"default"`` (unless set): the one chosen with
     ``LION.operators.ct.set_ct_backend``, replaced by it when the operator is
