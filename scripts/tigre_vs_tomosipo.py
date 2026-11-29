@@ -80,7 +80,9 @@ def small(mode):
 def conventions():
     """Rel. error of tomosipo's projections, for each angle offset, against
     TIGRE's (LION's convention); prints the best and the one LION uses."""
-    import LION.operators.ct.CTProjectionOp as ctop
+    import sys
+
+    ctop = sys.modules["LION.operators.ct.CTProjectionOp"]  # the module
 
     rows, best = [], {}
     used = ctop.TOMOSIPO_ANGLE_OFFSET
