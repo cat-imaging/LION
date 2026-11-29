@@ -19,6 +19,11 @@ from LION.utils.parameter import LIONParameter, OperatorParameters
 # size = shape * spacing.
 IMAGE = ("image_shape", "image_size", "voxel_size")
 DETECTOR = ("detector_shape", "detector_size", "pixel_size")
+
+# The default fan beam's detector row: as high as the image's slice (300/512
+# mm) magnified to the detector (dsd/dso = 1050/575), so the row sees exactly
+# the slice.
+_DEFAULT_ROW_HEIGHT = 300 / 512 * 1050 / 575
 _TRIPLES = (IMAGE, DETECTOR)
 _TRIPLE_NAMES = set(IMAGE + DETECTOR)
 # Stored as numpy arrays, however they are given.
@@ -200,13 +205,14 @@ class Geometry(OperatorParameters):
     @staticmethod
     def default_parameters():
         """LION's default CT geometry: fan beam: source to centre 575 mm,
-        source to detector 1050 mm, a 900 x 1 mm detector, 512x512 images of
-        300 mm, 360 angles over 360 degrees."""
+        source to detector 1050 mm, 512x512 images of 300 mm, a detector of 900
+        1-mm pixels whose row is as high as the image's slice magnified to the
+        detector (1.07 mm), 360 angles over 360 degrees."""
         return Geometry(
             image_shape=[1, 512, 512],
             image_size=[300.0 / 512.0, 300, 300],
             detector_shape=[1, 900],
-            detector_size=[1, 900],
+            detector_size=[_DEFAULT_ROW_HEIGHT, 900],
             dso=575,
             dsd=1050,
             mode="fan",
@@ -220,7 +226,7 @@ class Geometry(OperatorParameters):
             image_shape=[1, 512, 512],
             image_size=[300 / 512, 300, 300],
             detector_shape=[1, 900],
-            detector_size=[1, 900],
+            detector_size=[_DEFAULT_ROW_HEIGHT, 900],
             dso=575,
             dsd=1050,
             mode="fan",
@@ -234,7 +240,7 @@ class Geometry(OperatorParameters):
             image_shape=[1, 512, 512],
             image_size=[300 / 512, 300, 300],
             detector_shape=[1, 900],
-            detector_size=[1, 900],
+            detector_size=[_DEFAULT_ROW_HEIGHT, 900],
             dso=575,
             dsd=1050,
             mode="fan",

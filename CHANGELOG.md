@@ -72,6 +72,13 @@ with 0.2.0 don't load.
 
 ### Changed
 
+- **The simulated fan-beam geometries' detector rows are as high as the
+  image's slice magnified to the detector** (`Geometry.default_parameters`
+  and its sparse presets: 1.07 mm, was 1 mm; `LIDC_IDRI.default_geometry`:
+  1.78 mm, was 1 mm). Projections, simulated data and FDK don't change; the
+  backprojection (the operator's adjoint) is 0.935 times what it was, and is
+  closer to the projection's adjoint. Models that use it (LPD, LG, ...) give
+  slightly different results.
 - One interface for each kind of piece: models take the operator's
   parameters first (#340); solvers take one argument order (#341); metrics
   take `(x, target, reduce, batched, data_range)` (#220, #261); `verbose` 0,
