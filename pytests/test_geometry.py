@@ -120,6 +120,26 @@ def test_invalid_values_are_reported():
         check_geometry(preset())
 
 
+@pytest.mark.parametrize(
+    "preset",
+    [
+        Geometry.default_parameters,
+        Geometry.sparse_view_parameters,
+        Geometry.sparse_angle_parameters,
+        Geometry.parallel_default_parameters,
+        LIDC_IDRI.default_geometry,
+    ],
+)
+def test_presets_detector_row_sees_the_slice(preset):
+    """LION's simulated geometries have detector rows as high as the image's
+    slice magnified to the detector (dsd/dso for a fan beam, 1 for parallel)."""
+    geometry = preset()
+    magnification = geometry.dsd / geometry.dso if geometry.mode == "fan" else 1.0
+    assert np.isclose(
+        geometry.pixel_size[0], geometry.voxel_size[0] * magnification, rtol=1e-12
+    )
+
+
 # --------------------------------------------------------------------------
 # Saving and loading
 
