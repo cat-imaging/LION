@@ -13,6 +13,7 @@ from LION.operators.ct.ct_geometry import Geometry
 from LION.operators.ct.CTProjectionOp import CTProjectionOp
 from LION.operators.ct.fdk import fdk
 from LION.operators.ct.sirt import sirt
+from LION.operators.ct.tigre_algorithms import tigre_algorithm
 from LION.operators.ct.tv_min import tv_min
 
 __all__ = [
@@ -23,5 +24,6 @@ __all__ = [
     "fdk",
     "set_ct_backend",
     "sirt",
+    "tigre_algorithm",
     "tv_min",
 ]

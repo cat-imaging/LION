@@ -57,7 +57,7 @@ from LION.operators.ct import set_ct_backend
 set_ct_backend("tigre")   # "tomosipo" by default
 ```
 
-Records say which backend made a result, and loading uses it again.
+Records say which backend made a result, and loading uses it again. TIGRE's own algorithms run on LION's data with `tigre_algorithm`, e.g. `tigre_algorithm("ossart", sino, geometry, niter=50)` (from `LION.operators.ct`).
 
 To develop LION, install it editable with the development tools, and the pre-commit hooks (Black formatting):
 

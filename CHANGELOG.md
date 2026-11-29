@@ -22,7 +22,8 @@ with 0.2.0 don't load.
   GPU. tomosipo stays the default for now. A geometry's `backend` ("default" unless set) is replaced by the backend used,
   so records say which one made a result, and loading uses it again.
   `Operator.backend` says which library computes an operator. SIRT and TV-min
-  need tomosipo (for now).
+  need tomosipo (for now). `LION.operators.ct.tigre_algorithm` runs any of
+  TIGRE's algorithms (`tigre.algorithms`) on LION's sinograms and geometry.
 - **Records** (`metadata.md`; #271–#298, #311, #312):
   - every saved model is a spec (the call that makes it again), read with
     torch's safe loader;

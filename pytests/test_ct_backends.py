@@ -16,7 +16,13 @@ import numpy as np
 import pytest
 import torch
 
-from LION.operators.ct import CTProjectionOp, Geometry, fdk, set_ct_backend
+from LION.operators.ct import (
+    CTProjectionOp,
+    Geometry,
+    fdk,
+    set_ct_backend,
+    tigre_algorithm,
+)
 from LION.operators.ct import _tigre
 from LION.operators.ct import backend as ct_backend_module
 from LION.utils import spec
@@ -73,6 +79,11 @@ def stand_in_tigre(monkeypatch):
 
     tigre = types.ModuleType("tigre")
     tigre.Ax, tigre.Atb = Ax, Atb
+    tigre.algorithms = types.ModuleType("tigre.algorithms")
+    # a one-iteration "algorithm": the backprojection, in TIGRE's layout
+    tigre.algorithms.backprojection = lambda proj, geo, angles, niter: Atb(
+        proj, geo, angles
+    )
     utilities = types.ModuleType("tigre.utilities")
     geometry = types.ModuleType("tigre.utilities.geometry")
     geometry.Geometry = type("Geometry", (), {})
@@ -135,6 +146,21 @@ def test_tigre_operator_in_lion_layout(stand_in_tigre, mode):
     assert sino.grad.shape == sino.shape
 
 
+def test_tigre_algorithms_on_lion_data(stand_in_tigre):
+    """A TIGRE algorithm gets the sinograms in TIGRE's layout, and its images
+    come back in LION's, on the sinograms' device, for any CT operator."""
+    geometry = small_geometry("fan")  # TIGRE's backprojection unscaled
+    op = CTProjectionOp(geometry, backend="tigre")
+    sinos = torch.rand(2, *op.range_shape)
+    fresh = small_geometry("fan")
+    images = tigre_algorithm("backprojection", sinos, fresh, niter=1)
+    assert images.shape == (2, *op.domain_shape)
+    assert torch.allclose(images[1], op.adjoint(sinos[1]), rtol=1e-5, atol=1e-4)
+    assert fresh.backend == "default"  # the geometry given isn't changed
+    with pytest.raises(ValueError, match="no algorithm"):
+        tigre_algorithm("sart_magic", sinos, op)
+
+
 @pytest.mark.tigre
 @pytest.mark.tomosipo
 @pytest.mark.parametrize("mode", ["fan", "parallel"])
@@ -159,3 +185,9 @@ def test_tigre_matches_tomosipo(mode):
     assert torch.linalg.norm(tigre_recon - ts_recon) < 0.05 * torch.linalg.norm(
         ts_recon
     )
+
+    # TIGRE's own FDK/FBP, through tigre_algorithm, is LION's TIGRE FDK
+    name = "fdk" if mode == "fan" else "fbp"
+    tigre_own = tigre_algorithm(name, ts_sino, tomosipo_op)
+    lion_own = fdk(ts_sino, tigre_op, clip=False)
+    assert torch.linalg.norm(tigre_own - lion_own) < 1e-3 * torch.linalg.norm(lion_own)
