@@ -192,6 +192,20 @@ def figure(images, path):
 
 
 def timed(fn, repeats=5):
+    try:
+        return _timed(fn, repeats)
+    except torch.OutOfMemoryError:
+        torch.cuda.empty_cache()
+        return {
+            "median_s": float("nan"),
+            "torch_peak_MB": float("nan"),
+            "free_change_MB": float("nan"),
+            "oom": True,
+        }
+
+
+def _timed(fn, repeats):
+    torch.cuda.empty_cache()
     fn()  # warm up
     torch.cuda.synchronize()
     times = []
@@ -209,7 +223,7 @@ def timed(fn, repeats=5):
     }
 
 
-def speed(batch_sizes):
+def speed(batch_sizes, lpd_batch_sizes):
     from LION.models.iterative_unrolled.LPD import LPD
 
     results = {}
@@ -224,7 +238,7 @@ def speed(batch_sizes):
         A, AT = op.autograd()
         model = LPD(with_backend(geometry, backend)).cuda()
         optimiser = torch.optim.Adam(model.parameters())
-        for b in batch_sizes:
+        for b in sorted(set(batch_sizes) | set(lpd_batch_sizes)):
             x = torch.stack([phantom(geometry.image_shape, s) for s in range(b)])
             y = A(x).detach()
 
@@ -238,19 +252,20 @@ def speed(batch_sizes):
                 "fp": timed(lambda: A(x)),
                 "bp": timed(lambda: AT(y)),
                 "fdk": timed(lambda: fdk(y, op)),
-                "LPD step": timed(lpd_step, repeats=3),
             }
+            if b in lpd_batch_sizes:
+                r["LPD step"] = timed(lpd_step, repeats=3)
             results[f"{backend}, batch {b}"] = r
-            print(
-                backend,
-                "|",
-                b,
-                "|",
-                " | ".join(
-                    f"{v['median_s']:.3f} ({v['torch_peak_MB']:.0f})"
-                    for v in r.values()
-                ),
-            )
+            cells = [
+                "OOM"
+                if v.get("oom")
+                else f"{v['median_s']:.3f} ({v['torch_peak_MB']:.0f})"
+                for v in r.values()
+            ]
+            print(backend, "|", b, "|", " | ".join(cells), flush=True)
+            del x, y
+        del model, optimiser, op, A, AT
+        torch.cuda.empty_cache()
     return results
 
 
@@ -260,17 +275,27 @@ def main():
         "--out", type=pathlib.Path, default=pathlib.Path("tigre_vs_tomosipo")
     )
     parser.add_argument("--batch-sizes", type=int, nargs="+", default=[1, 4, 16])
+    parser.add_argument("--lpd-batch-sizes", type=int, nargs="+", default=[1, 2])
+    parser.add_argument(
+        "--parts", nargs="+", default=["conventions", "agreement", "speed"]
+    )
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    results = {
-        "conventions": conventions(),
-        "agreement": agreement(args.out),
-        "speed": speed(args.batch_sizes),
-        "gpu": torch.cuda.get_device_name(),
-    }
-    with open(args.out / "results.json", "w") as f:
+    results = {"gpu": torch.cuda.get_device_name()}
+    if "conventions" in args.parts:
+        results["conventions"] = conventions()
+    if "agreement" in args.parts:
+        results["agreement"] = agreement(args.out)
+    if "speed" in args.parts:
+        results["speed"] = speed(args.batch_sizes, args.lpd_batch_sizes)
+    name = (
+        "results.json"
+        if len(args.parts) == 3
+        else f"results_{'_'.join(args.parts)}.json"
+    )
+    with open(args.out / name, "w") as f:
         json.dump(results, f, indent=2)
-    print(f"\nwritten {args.out / 'results.json'}, {args.out / 'fdk.png'}")
+    print(f"\nwritten {args.out / name}")
 
 
 if __name__ == "__main__":
