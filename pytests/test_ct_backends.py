@@ -17,6 +17,7 @@ import pytest
 import torch
 
 from LION.operators.ct import CTProjectionOp, Geometry, fdk, set_ct_backend
+from LION.operators.ct import _tigre
 from LION.operators.ct import backend as ct_backend_module
 from LION.utils import spec
 
@@ -111,9 +112,11 @@ def test_tigre_operator_in_lion_layout(stand_in_tigre, mode):
     y = torch.rand(op.range_shape)
     assert op(x).shape == op.range_shape == (1, 12, 24)
     assert op.adjoint(y).shape == op.domain_shape
-    # the backprojection is the adjoint, through LION's layout
+    # TIGRE's backprojection (here the stand-in's transpose) is the adjoint
+    # through LION's layout, up to the scale that makes it equal tomosipo's
+    scale = _tigre.matched_scale(op.geometry)
     assert torch.allclose(
-        (op(x) * y).sum(), (x * op.adjoint(y)).sum(), rtol=1e-4, atol=1e-3
+        (op(x) * y).sum(), (x * op.adjoint(y)).sum() / scale, rtol=1e-4, atol=1e-3
     )
 
     # batches through autograd, with the adjoint as gradient
@@ -146,9 +149,11 @@ def test_tigre_matches_tomosipo(mode):
     ts_sino, tigre_sino = tomosipo_op(x), tigre_op(x)
     assert torch.linalg.norm(tigre_sino - ts_sino) < 0.02 * torch.linalg.norm(ts_sino)
 
+    # their backprojections are equal (neither is exactly the projection's
+    # adjoint: a one-row detector and a one-slice image don't have equal heights)
     y = torch.rand(tigre_op.range_shape, device="cuda")
-    lhs, rhs = (tigre_op(x) * y).sum(), (x * tigre_op.adjoint(y)).sum()
-    assert torch.isclose(lhs, rhs, rtol=1e-2)
+    ts_bp, tigre_bp = tomosipo_op.adjoint(y), tigre_op.adjoint(y)
+    assert torch.linalg.norm(tigre_bp - ts_bp) < 0.01 * torch.linalg.norm(ts_bp)
 
     ts_recon, tigre_recon = fdk(ts_sino, tomosipo_op), fdk(ts_sino, tigre_op)
     assert torch.linalg.norm(tigre_recon - ts_recon) < 0.05 * torch.linalg.norm(

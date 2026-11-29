@@ -98,25 +98,44 @@ def project(op, x: torch.Tensor) -> torch.Tensor:
     return _apply_per_sample(one, x, 3)
 
 
-def backproject(op, y: torch.Tensor, backprojection_type: str = "matched"):
+def matched_scale(geometry) -> float:
+    """What TIGRE's matched backprojection is multiplied by to equal
+    tomosipo's: 1 for a fan (cone) beam; for a parallel beam, whose TIGRE
+    backprojection lacks the cone one's weights, voxel volume / detector pixel
+    area (measured against tomosipo, constant across the image)."""
+    if geometry.mode == "fan":
+        return 1.0
+    return float(np.prod(geometry.voxel_size) / np.prod(geometry.pixel_size))
+
+
+def backproject(
+    op, y: torch.Tensor, backprojection_type: str = "matched", scaled: bool = True
+):
     """The backprojection, ``(z, y, x)``, of the projections ``y``,
     ``(..., v, angles, u)``. ``backprojection_type``: TIGRE's weights,
-    "matched" (the adjoint of the projection) or "FDK"."""
+    "matched" (the operator's adjoint) or "FDK". ``scaled``: "matched" times
+    ``matched_scale``, equal to tomosipo's backprojection; False: TIGRE's own
+    (for TIGRE's FBP)."""
     tigre = import_tigre("tigre", "CTProjectionOp")
+    scale = 1.0
+    if scaled and backprojection_type == "matched":
+        scale = matched_scale(op.geometry)
 
     def one(sino):
         if FLIP_U:
             sino = sino.flip(-1)
         sino = sino.permute(1, 0, 2).contiguous()  # (v, angles, u) -> (angles, v, u)
-        return _call(
+        image = _call(
             tigre.Atb, sino, op._tigre_geo, op._tigre_angles, backprojection_type
         )
+        return image * scale if scale != 1.0 else image
 
     return _apply_per_sample(one, y, 3)
 
 
 class Project(torch.autograd.Function):
-    """The projection, with the matched backprojection as its gradient."""
+    """The projection, with the (scaled) matched backprojection as its
+    gradient, as tomosipo's ``to_autograd``."""
 
     @staticmethod
     def forward(ctx, x, op):
@@ -131,19 +150,19 @@ class Project(torch.autograd.Function):
 
 
 class Backproject(torch.autograd.Function):
-    """The backprojection (TIGRE's ``backprojection_type`` weights), with the
-    projection as its gradient (exact for "matched")."""
+    """The backprojection (TIGRE's ``backprojection_type`` weights; see
+    ``backproject`` for ``scaled``), with the projection as its gradient."""
 
     @staticmethod
-    def forward(ctx, y, op, backprojection_type="matched"):
+    def forward(ctx, y, op, backprojection_type="matched", scaled=True):
         """The backprojection of ``y`` (see ``backproject``)."""
         ctx.op = op
-        return backproject(op, y, backprojection_type)
+        return backproject(op, y, backprojection_type, scaled)
 
     @staticmethod
     def backward(ctx, grad):
         """The projections of ``grad``."""
-        return project(ctx.op, grad), None, None
+        return project(ctx.op, grad), None, None, None
 
 
 def _next_pow2_exponent(n: int) -> int:
@@ -202,5 +221,5 @@ def fdk_sample(op, y: torch.Tensor, differentiable: bool) -> torch.Tensor:
         backprojection_type = "matched"
     y = filter_projections(y, n_angles, scale).to(torch.float32)
     if differentiable:
-        return Backproject.apply(y, op, backprojection_type)
-    return backproject(op, y, backprojection_type)
+        return Backproject.apply(y, op, backprojection_type, False)
+    return backproject(op, y, backprojection_type, scaled=False)
