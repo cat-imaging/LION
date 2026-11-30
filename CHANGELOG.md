@@ -16,6 +16,9 @@ with 0.2.0 don't load.
 
 ### Added
 
+- **Metrics**: `CNR` and `WindowedError` in `LION.metrics`, and
+  `from_density_to_HU`, the inverse of `from_HU_to_density` (#403). Nothing
+  changes for existing results: `Evaluation`'s default metrics are the same.
 - **Records** (`metadata.md`; #271–#298, #311, #312):
   - every saved model is a spec (the call that makes it again), read with
     torch's safe loader;

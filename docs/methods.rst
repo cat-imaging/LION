@@ -333,3 +333,14 @@ recovery. Everything above that uses an operator works with any of them that
 defines what it needs (e.g. ``autograd()`` to train through it).
 :doc:`tutorials/d14_beyond_ct` uses photocurrent mapping's, with the
 sparse-recovery tools and PnP.
+
+Metrics
+-------
+
+``LION.metrics``: PSNR, SSIM and HaarPSI (Reisenhofer et al., Signal
+Processing: Image Communication, 2018), and two for CT images: ``CNR`` (the
+contrast-to-noise ratio between two regions) and ``WindowedError`` (the RMS or
+mean absolute error inside an intensity window, e.g. soft tissue, in clip or
+mask mode). All take ``(x, target, reduce, batched, data_range)``, like PSNR.
+``from_density_to_HU`` (``LION.operators.ct.ct_utils``) converts images in
+g/cm^3 back to HU for them, as the inverse of ``from_HU_to_density``.

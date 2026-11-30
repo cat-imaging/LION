@@ -68,6 +68,24 @@ def from_HU_to_density(img):
         raise NotImplementedError
 
 
+def from_density_to_HU(img):
+    """
+    The inverse of ``from_HU_to_density``: mass density in g/cm^3 into
+    Hounsfield Units, linearly (0.0012 -> -1000 HU, 1.0137 -> 0 HU,
+    1.52 -> 500 HU). ``from_HU_to_density`` sets densities below zero to zero,
+    so the round trip ``from_density_to_HU(from_HU_to_density(hu))`` returns
+    ``hu`` only where ``hu`` is above -1001.2 HU (the density 0 of the
+    conversion); below that it returns about -1001.2 HU.
+    """
+    scale = (500 + 1000) / (1.52 - 0.0012)
+    if isinstance(img, np.ndarray):
+        return (img.astype(np.float32) - 0.0012) * scale - 1000
+    elif isinstance(img, torch.Tensor):
+        return (img.float() - 0.0012) * scale - 1000
+    else:
+        raise NotImplementedError
+
+
 def from_HU_to_mu(img, mass_attenuation=None, length_unit_cm=0.1):
     """
     Linear attenuation coefficient mu = density * (mu/rho), per length unit

@@ -85,3 +85,53 @@ def test_haarpsi_matches_piq(smooth_pair, channels):
         rtol=1e-3,
         atol=1e-4,
     )
+
+
+# --------------------------------------------------------------------------
+# CNR and WindowedError: known answers, same interface as PSNR and SSIM
+
+
+def test_cnr_and_windowed_error_known_answers():
+    from LION.metrics.cnr import CNR
+    from LION.metrics.windowed_error import WindowedError
+    from LION.operators.ct.ct_utils import from_density_to_HU, from_HU_to_density
+
+    # CNR: region a is 10 everywhere, region b alternates 0 and 2 (mean 1, std 1)
+    img = torch.zeros(2, 1, 4, 4)
+    img[:, :, :2] = 10.0
+    img[:, :, 2:, ::2] = 2.0
+    a = torch.zeros(1, 4, 4, dtype=torch.bool)
+    a[:, :2] = True
+    cnr = CNR(a, ~a)
+    assert cnr.higher_is_better
+    vals = cnr(img)
+    assert vals.shape == (2,)
+    torch.testing.assert_close(vals, torch.full((2,), 9.0))
+    assert cnr(img[0], batched=False).item() == pytest.approx(9.0)
+    assert cnr(img, reduce="mean").item() == pytest.approx(9.0)
+
+    # WindowedError on a target in HU: errors of 0, 10 and 100 HU, window (0, 50)
+    target = torch.tensor([[[[0.0, 20.0, 40.0, 1000.0]]]])
+    x = target + torch.tensor([0.0, 10.0, 10.0, 100.0])
+    clip = WindowedError((0, 50), mode="clip", error="mae")(x, target)
+    assert not WindowedError.higher_is_better
+    # clipped: |0|, |30-20|, |50-40|, |50-50| -> mean 5
+    assert clip.shape == (1,) and clip.item() == pytest.approx(5.0)
+    mask = WindowedError((0, 50), mode="mask", error="rmse")(x, target)
+    assert mask.item() == pytest.approx((200 / 3) ** 0.5)  # pixels 0..2 only
+
+    # to_units: the same images in g/cm^3 give the same error
+    dens = lambda hu: from_HU_to_density(hu)
+    hu_err = WindowedError((0, 50), mode="mask", error="mae")(x, target)
+    dens_err = WindowedError(
+        (0, 50), to_units=from_density_to_HU, mode="mask", error="mae"
+    )(dens(x), dens(target))
+    assert dens_err.item() == pytest.approx(hu_err.item(), abs=1e-2)
+
+    # the inverse of from_HU_to_density: exact above the clip at density 0
+    hu = torch.tensor([-1000.0, -500.0, 0.0, 500.0, 1500.0])
+    torch.testing.assert_close(
+        from_density_to_HU(from_HU_to_density(hu)), hu, atol=1e-2, rtol=0
+    )
+    clipped = from_density_to_HU(from_HU_to_density(torch.tensor(-3000.0)))
+    assert clipped.item() == pytest.approx(-1001.2, abs=0.05)
