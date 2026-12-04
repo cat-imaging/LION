@@ -5,16 +5,18 @@
 # Author  : Ander Biguri
 # =============================================================================
 """The TIGRE backend of ``CTProjectionOp``: LION's geometry as TIGRE's, its
-projection and backprojection in LION's layout, their autograd functions, and
-the filtering of FDK.
+projection and backprojection in LION's layout through TIGRE's PyTorch
+bindings (``tigre.utilities.pytorch_bindings``, with their gradients), and the
+filtering of FDK.
 
 LION's geometry is TIGRE's: the same angles, positions and directions, so
 nothing is converted but the layout. An image is ``(z, y, x)`` in both; a
 sinogram is ``(v, angles, u)`` in LION and ``(angles, v, u)`` in TIGRE (for 2D
 sinograms, one detector row, the two hold the same memory: no copy).
 
-CUDA tensors stay on their GPU (TIGRE >= 3.3.0); tensors on the CPU go through
-NumPy, on all GPUs.
+CUDA tensors stay on their GPU; tensors on the CPU go through NumPy, on all
+GPUs. Needs TIGRE >= 3.3.2 (its parallel-beam matched backprojection is
+scaled like the cone-beam one).
 """
 
 from __future__ import annotations
@@ -51,103 +53,47 @@ def tigre_geometry(geometry):
     geo.rotDetector = np.array([0.0, 0.0, 0.0])
     geo.COR = 0.0
     geo.accuracy = 0.5
-    return geo, np.asarray(geometry.angles, dtype=float)
+    geo.angles = np.asarray(geometry.angles, dtype=float)
+    return geo, geo.angles
 
 
-def _apply_per_sample(fn, x: torch.Tensor, sample_dims: int) -> torch.Tensor:
-    """``fn`` on each sample of ``x`` (its last ``sample_dims`` dimensions)."""
-    if x.dim() == sample_dims:
-        return fn(x)
-    lead = x.shape[:-sample_dims]
-    flat = x.reshape(-1, *x.shape[-sample_dims:])
-    out = torch.stack([fn(sample) for sample in flat])
-    return out.reshape(*lead, *out.shape[1:])
+def _bindings():
+    return import_tigre("tigre.utilities.pytorch_bindings", "CTProjectionOp")
 
 
-def _call(tigre_fn, data: torch.Tensor, *args, **kwargs) -> torch.Tensor:
-    """``tigre_fn(data, *args)`` for a float32 tensor: on its GPU, or through
-    NumPy for a tensor on the CPU."""
-    data = data.detach().to(torch.float32).contiguous()
-    if data.is_cuda:
-        return tigre_fn(data, *args, **kwargs)
-    return torch.from_numpy(tigre_fn(data.numpy(), *args, **kwargs))
+def _dimensions(op):
+    geo = op._tigre_geo
+    volume = [int(n) for n in geo.nVoxel]
+    sinogram = [len(geo.angles)] + [int(n) for n in geo.nDetector]
+    return volume, sinogram
 
 
 def project(op, x: torch.Tensor) -> torch.Tensor:
-    """The projections, ``(v, angles, u)``, of the image(s) ``x``,
-    ``(..., z, y, x)``."""
-    tigre = import_tigre("tigre", "CTProjectionOp")
-
-    def one(image):
-        sino = _call(tigre.Ax, image, op._tigre_geo, op._tigre_angles)
-        return sino.permute(1, 0, 2).contiguous()  # (angles, v, u) -> (v, angles, u)
-
-    return _apply_per_sample(one, x, 3)
-
-
-def matched_scale(geometry) -> float:
-    """What TIGRE's matched backprojection is multiplied by to equal
-    tomosipo's: 1 for a fan (cone) beam; for a parallel beam, whose TIGRE
-    backprojection lacks the cone one's weights, voxel volume / detector pixel
-    area (measured against tomosipo, constant across the image)."""
-    if geometry.mode == "fan":
-        return 1.0
-    return float(np.prod(geometry.voxel_size) / np.prod(geometry.pixel_size))
+    """The projections, ``(..., v, angles, u)``, of the image(s) ``x``,
+    ``(..., z, y, x)``: TIGRE's ``AXFunction``, whose gradient is the matched
+    backprojection."""
+    volume, sinogram = _dimensions(op)
+    sino = _bindings().AXFunction.apply(
+        x.to(torch.float32).contiguous(),
+        op._tigre_geo,
+        None,
+        volume,
+        sinogram,
+        "matched",
+    )
+    return sino.transpose(-3, -2)  # (angles, v, u) -> (v, angles, u)
 
 
-def backproject(
-    op, y: torch.Tensor, backprojection_type: str = "matched", scaled: bool = True
-):
-    """The backprojection, ``(z, y, x)``, of the projections ``y``,
-    ``(..., v, angles, u)``. ``backprojection_type``: TIGRE's weights,
-    "matched" (the operator's adjoint) or "FDK". ``scaled``: "matched" times
-    ``matched_scale``, equal to tomosipo's backprojection; False: TIGRE's own
-    (for TIGRE's FBP)."""
-    tigre = import_tigre("tigre", "CTProjectionOp")
-    scale = 1.0
-    if scaled and backprojection_type == "matched":
-        scale = matched_scale(op.geometry)
-
-    def one(sino):
-        sino = sino.permute(1, 0, 2).contiguous()  # (v, angles, u) -> (angles, v, u)
-        image = _call(
-            tigre.Atb, sino, op._tigre_geo, op._tigre_angles, backprojection_type
-        )
-        return image * scale if scale != 1.0 else image
-
-    return _apply_per_sample(one, y, 3)
-
-
-class Project(torch.autograd.Function):
-    """The projection, with the (scaled) matched backprojection as its
-    gradient, as tomosipo's ``to_autograd``."""
-
-    @staticmethod
-    def forward(ctx, x, op):
-        """The projections of ``x`` (see ``project``)."""
-        ctx.op = op
-        return project(op, x)
-
-    @staticmethod
-    def backward(ctx, grad):
-        """The matched backprojection of ``grad``."""
-        return backproject(ctx.op, grad), None
-
-
-class Backproject(torch.autograd.Function):
-    """The backprojection (TIGRE's ``backprojection_type`` weights; see
-    ``backproject`` for ``scaled``), with the projection as its gradient."""
-
-    @staticmethod
-    def forward(ctx, y, op, backprojection_type="matched", scaled=True):
-        """The backprojection of ``y`` (see ``backproject``)."""
-        ctx.op = op
-        return backproject(op, y, backprojection_type, scaled)
-
-    @staticmethod
-    def backward(ctx, grad):
-        """The projections of ``grad``."""
-        return project(ctx.op, grad), None, None, None
+def backproject(op, y: torch.Tensor, backprojection_type: str = "matched"):
+    """The backprojection, ``(..., z, y, x)``, of the projections ``y``,
+    ``(..., v, angles, u)``: TIGRE's ``ATBFunction``, whose gradient is the
+    projection. ``backprojection_type``: TIGRE's weights, "matched" (the
+    operator's adjoint) or "FDK" (FDK's, and TIGRE's FBP's)."""
+    volume, sinogram = _dimensions(op)
+    sino = y.to(torch.float32).transpose(-3, -2).contiguous()
+    return _bindings().ATBFunction.apply(
+        sino, op._tigre_geo, None, volume, sinogram, backprojection_type
+    )
 
 
 def _next_pow2_exponent(n: int) -> int:
@@ -187,8 +133,8 @@ def fdk_sample(op, y: torch.Tensor, differentiable: bool) -> torch.Tensor:
     """TIGRE's FDK (fan beam) or FBP (parallel beam) of one ``(v, angles, u)``
     sinogram, as ``tigre.algorithms.fdk`` / ``fbp`` without Parker weights:
     cosine weights (fan beam), TIGRE's Ram-Lak filter, then the
-    backprojection, with FDK's weights for a fan beam. In torch, on the
-    sinogram's device; ``differentiable``: through ``Backproject``."""
+    backprojection with FDK's weights. In torch, on the sinogram's device;
+    ``differentiable``: with gradients (TIGRE's ``ATBFunction``)."""
     geometry = op.geometry
     n_v, n_angles, n_u = y.shape
     dv, du = np.asarray(geometry.pixel_size, dtype=float)
@@ -200,11 +146,10 @@ def fdk_sample(op, y: torch.Tensor, differentiable: bool) -> torch.Tensor:
         weight = dsd / torch.sqrt(dsd**2 + v[:, None] ** 2 + u[None, :] ** 2)
         y = y * weight[:, None, :].to(y.dtype)
         scale = (dsd / dso) / (4 * du)
-        backprojection_type = "FDK"
     else:
         scale = 1 / (4 * du)
-        backprojection_type = "matched"
     y = filter_projections(y, n_angles, scale).to(torch.float32)
     if differentiable:
-        return Backproject.apply(y, op, backprojection_type, False)
-    return backproject(op, y, backprojection_type, scaled=False)
+        return backproject(op, y, "FDK")
+    with torch.no_grad():
+        return backproject(op, y, "FDK")

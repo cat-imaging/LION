@@ -60,7 +60,8 @@ class CTProjectionOp(Operator):
         write them (for tomosipo's ``to_autograd``)."""
         if self.backend == "tomosipo":
             return self._ts._fp(x, out=out)
-        sino = _tigre.project(self, x)
+        with torch.no_grad():
+            sino = _tigre.project(self, x)
         if out is None:
             return sino
         return out.copy_(sino)
@@ -70,18 +71,21 @@ class CTProjectionOp(Operator):
         ``op(x)``, rather than this method (as for torch modules)."""
         if self.backend == "tomosipo":
             return self._ts._fp(x)
-        return _tigre.project(self, x)
+        with torch.no_grad():
+            return _tigre.project(self, x)
 
     def adjoint(self, y: torch.Tensor) -> torch.Tensor:
         """The backprojection of the projections ``y``."""
         if self.backend == "tomosipo":
             return self._ts._bp(y)
-        return _tigre.backproject(self, y)
+        with torch.no_grad():
+            return _tigre.backproject(self, y)
 
     def autograd(self):
         """Autograd versions of the operator and its adjoint, on batches:
-        tomosipo's ``to_autograd`` wrappers, or (TIGRE) functions whose
-        gradients are the matched backprojection and the projection."""
+        tomosipo's ``to_autograd`` wrappers, or TIGRE's PyTorch bindings
+        (``AXFunction``, ``ATBFunction``), whose gradients are the matched
+        backprojection and the projection."""
         if self.backend == "tomosipo":
             ts = import_tomosipo("tomosipo.torch_support", "CTProjectionOp.autograd")
             return (
@@ -89,8 +93,8 @@ class CTProjectionOp(Operator):
                 ts.to_autograd(self._ts.T, num_extra_dims=1),
             )
         return (
-            lambda x: _tigre.Project.apply(x, self),
-            lambda y: _tigre.Backproject.apply(y, self),
+            lambda x: _tigre.project(self, x),
+            lambda y: _tigre.backproject(self, y),
         )
 
     def default_reconstruction_fn(self):

@@ -23,7 +23,6 @@ from LION.operators.ct import (
     set_ct_backend,
     tigre_algorithm,
 )
-from LION.operators.ct import _tigre
 from LION.operators.ct import backend as ct_backend_module
 from LION.utils import spec
 
@@ -46,6 +45,42 @@ def restore_ct_backend():
     backend = ct_backend_module.ct_backend()
     yield
     set_ct_backend(backend)
+
+
+def _stand_in_bindings(Ax, Atb):
+    """TIGRE's ``AXFunction``/``ATBFunction`` (same arguments: input, geo,
+    gpuids, volume and sinogram dimensions, backprojection type), on the
+    stand-in's Ax/Atb, sample by sample over the leading dimensions."""
+
+    def apply(fn, x, geo, out_dims, **kwargs):
+        flat = x.detach().reshape(-1, *x.shape[-3:])
+        out = torch.stack([fn(sample, geo, geo.angles, **kwargs) for sample in flat])
+        return out.reshape(*x.shape[:-3], *out_dims)
+
+    class AXFunction(torch.autograd.Function):
+        @staticmethod
+        def forward(ctx, x, geo, gpuids, volume, sinogram, backprojection_type):
+            ctx.args = geo, volume, backprojection_type
+            return apply(Ax, x, geo, sinogram)
+
+        @staticmethod
+        def backward(ctx, grad):
+            geo, volume, kind = ctx.args
+            out = apply(Atb, grad, geo, volume, backprojection_type=kind)
+            return out, None, None, None, None, None
+
+    class ATBFunction(torch.autograd.Function):
+        @staticmethod
+        def forward(ctx, y, geo, gpuids, volume, sinogram, backprojection_type):
+            ctx.args = geo, sinogram
+            return apply(Atb, y, geo, volume, backprojection_type=backprojection_type)
+
+        @staticmethod
+        def backward(ctx, grad):
+            geo, sinogram = ctx.args
+            return apply(Ax, grad, geo, sinogram), None, None, None, None, None
+
+    return AXFunction, ATBFunction
 
 
 @pytest.fixture
@@ -87,10 +122,13 @@ def stand_in_tigre(monkeypatch):
     utilities = types.ModuleType("tigre.utilities")
     geometry = types.ModuleType("tigre.utilities.geometry")
     geometry.Geometry = type("Geometry", (), {})
+    bindings = types.ModuleType("tigre.utilities.pytorch_bindings")
+    bindings.AXFunction, bindings.ATBFunction = _stand_in_bindings(Ax, Atb)
     for name, module in (
         ("tigre", tigre),
         ("tigre.utilities", utilities),
         ("tigre.utilities.geometry", geometry),
+        ("tigre.utilities.pytorch_bindings", bindings),
     ):
         monkeypatch.setitem(sys.modules, name, module)
     return tigre
@@ -124,10 +162,9 @@ def test_tigre_operator_in_lion_layout(stand_in_tigre, mode):
     assert op(x).shape == op.range_shape == (1, 12, 24)
     assert op.adjoint(y).shape == op.domain_shape
     # TIGRE's backprojection (here the stand-in's transpose) is the adjoint
-    # through LION's layout, up to the scale that makes it equal tomosipo's
-    scale = _tigre.matched_scale(op.geometry)
+    # through LION's layout
     assert torch.allclose(
-        (op(x) * y).sum(), (x * op.adjoint(y)).sum() / scale, rtol=1e-4, atol=1e-3
+        (op(x) * y).sum(), (x * op.adjoint(y)).sum(), rtol=1e-4, atol=1e-3
     )
 
     # batches through autograd, with the adjoint as gradient

@@ -12,29 +12,62 @@ compiled with CUDA, so it is optional: CT functions import it through
 point of use.
 """
 
+from __future__ import annotations
+
 import importlib
+import importlib.metadata
 from types import ModuleType
 
-#: The TIGRE release LION installs (its ``tigre`` extra) and is tested with.
-#: 3.3.0 is the first whose ``Ax``/``Atb`` keep PyTorch CUDA tensors on their
-#: GPU; 3.3.1 makes them faster, much faster for fan beam.
-TIGRE_VERSION = "3.3.1"
+#: The TIGRE release LION installs (its ``tigre`` extra) and is tested with,
+#: and the oldest it works with: its ``Ax``/``Atb`` keep PyTorch CUDA tensors
+#: on their GPU (from 3.3.0), and its parallel-beam matched backprojection is
+#: scaled like the cone-beam one (from 3.3.2).
+TIGRE_VERSION = "3.3.2"
 
 
 def import_tigre(
     module: str = "tigre", feature: str = "This CT function"
 ) -> ModuleType:
     """The module ``module`` (``tigre`` or one of its submodules), imported, or
-    an ImportError that says what is missing and how to install it.
-    ``feature``: what needs it, for the message (e.g. "CTProjectionOp")."""
+    an ImportError that says what is missing (or too old: before
+    ``TIGRE_VERSION``) and how to install it. ``feature``: what needs it, for
+    the message (e.g. "CTProjectionOp")."""
     try:
-        return importlib.import_module(module)
+        imported = importlib.import_module(module)
     except (ImportError, OSError) as error:  # its CUDA libraries can fail to load
         raise ImportError(
             f"{feature} needs `{module}`, part of the TIGRE CT backend, which is "
-            f"not available: {error}. Install TIGRE {TIGRE_VERSION} or later "
-            "(it needs the CUDA toolkit): pip install "
-            f'"tigre @ git+https://github.com/CERN/TIGRE.git@v{TIGRE_VERSION}" '
-            "(TIGRE isn't on PyPI: `pip install tigre` installs another package), "
-            'or use the tomosipo backend: LION.operators.ct.set_ct_backend("tomosipo").'
+            f"not available: {error}. {_INSTALL}"
         ) from error
+    installed = _installed_version()
+    if installed is not None and _as_tuple(installed) < _as_tuple(TIGRE_VERSION):
+        raise ImportError(
+            f"{feature} needs TIGRE {TIGRE_VERSION} or later; {installed} is "
+            f"installed. {_INSTALL}"
+        )
+    return imported
+
+
+_INSTALL = (
+    f"Install TIGRE {TIGRE_VERSION} or later (it needs the CUDA toolkit): pip install "
+    f'"tigre @ git+https://github.com/CERN/TIGRE.git@v{TIGRE_VERSION}" '
+    "(TIGRE isn't on PyPI: `pip install tigre` installs another package), "
+    'or use the tomosipo backend: LION.operators.ct.set_ct_backend("tomosipo").'
+)
+
+
+def _installed_version() -> str | None:
+    """TIGRE's installed version (its distribution's), or None if unknown."""
+    try:
+        return importlib.metadata.version("tigre")
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+def _as_tuple(version: str) -> tuple:
+    """ "3.3.2" (or "3.3.2.dev1", "3.3.2+abc") as (3, 3, 2)."""
+    numbers = []
+    for part in version.replace("+", ".").split(".")[:3]:
+        digits = "".join(c for c in part if c.isdigit())
+        numbers.append(int(digits) if digits else 0)
+    return tuple(numbers)
