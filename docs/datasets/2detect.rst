@@ -59,6 +59,36 @@ images.
    record lists each sample's detector, and ``noise_params.I0`` can be one
    value per detector (``deteCT.noise_parameters()``).
 
+.. note::
+
+   **Lava stones** are in all three sample mixes. They are much denser than
+   the fruit and nuts, and the reference segmentation has no class for them
+   (label 4 is every sample-mix object). Two columns of the data record say
+   where they are, found in each slice's mode2 reconstruction by
+   ``LION/data_loaders/2deteCT/find_lava_stones.py`` (object pixels above a
+   brightness threshold, Otsu's 0.003884, in blobs of at least 30 pixels):
+
+   - ``lava_pixels``: how many pixels of the slice are lava (0: none found);
+   - ``has_lava``: ``lava_pixels > 0``.
+
+   **The threshold is not validated**: it hasn't been checked by eye. With it,
+   226 of the 5,000 slices have no lava. Select slices with ``query``, alone
+   or with the other columns:
+
+   .. code-block:: python
+
+      parameters.query = "not has_lava"
+      parameters.query = "lava_pixels < 200"  # small detections allowed
+      parameters.query = "detector == 1 and not has_lava"
+
+   The query is applied before the split, so the split is made over the
+   samples that have such slices.
+
+   The only **metal** in 2DeteCT is titanium prosthesis screws, in the
+   out-of-distribution slices (5971–6070 by the paper's table, which leaves
+   5921–5970 and 6071–6120 unassigned). LION downloads those slices but
+   doesn't preprocess or load them. Slices 1–5,000 have none.
+
 .. code-block:: python
 
    from LION.experiments import ct_experiments, deteCT_benchmark

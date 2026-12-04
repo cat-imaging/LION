@@ -50,7 +50,11 @@ with 0.2.0 don't load.
     environment record (LION's code, packages, machine);
   - `instantiate()` and `parameters_from_file()` on every base class;
   - reconstructors save their own record; a fine-tuned model records its
-    original.
+    original;
+  - records are named `*.lion.json` (LION's, not to be edited); each holds
+    its content's hash, and a model's `.pt` the hash of its `.lion.json`: an
+    edited file, or a `.lion.json` and `.pt` not saved together, give a
+    warning (#396).
 - **Evaluation** (`LION.evaluation`; #282–#284, #370): `Evaluation` on a test
   set, `Comparison` against a baseline (with checks for data leakage by
   patient, another problem or other code), tables and figures.
@@ -79,9 +83,12 @@ with 0.2.0 don't load.
   the physical noise model by default, with photon counting and cross-talk
   (#248, #256); LIDC-IDRI resampled to one pixel spacing (#264); the
   experiments run on the measured 2DeteCT data (#255); the 2DeteCT benchmark
-  paper's experiments (`deteCT_benchmark`, #335).
+  paper's experiments (`deteCT_benchmark`, #335); the 2DeteCT data record's
+  `lava_pixels` and `has_lava`, the lava stones found in each slice, to
+  select slices with `query` (`find_lava_stones.py`; threshold not
+  validated).
 - **Documentation** (#348–#384): a docstring for every public definition; the
-  site (https://cambridgecia.github.io/LION/) with 14 tutorials (the last on
+  site (https://cat-imaging.github.io/LION/) with 14 tutorials (the last on
   operators other than CT and sparse recovery), the API reference, "Methods
   in LION", "Datasets" (getting and preparing the data), "Records"
   (`metadata.md`) and the developer guide; eight example scripts; the
@@ -145,6 +152,10 @@ Among them: saving parameters (#219), PSNR/SSIM with batch size 1 (#220),
 conjugate gradient stopping (#222), the 2DeteCT splits (#245), LIDC-IDRI
 patients left out (#249), validation keeping the best model for scores
 (#247), `DebiasOp` (#275).
+- The 2DeteCT preprocessing skipped a slice's mode folder if the folder
+  existed, so a run stopped halfway through a folder left it without some
+  files (e.g. `segmentation.npy`) for good. It now checks the files, and
+  running it again completes the folder.
 
 ### Removed
 

@@ -7,7 +7,7 @@ How LION is built, for changing it or adding to it. The
 page follows one training through the code, says where everything lives, and
 lists what a new piece of LION needs. The rules the code follows (names,
 parameters, errors, tests) are in the `contributor guide
-<https://github.com/CambridgeCIA/LION/blob/main/contributor-guide.md>`_; what
+<https://github.com/cat-imaging/LION/blob/main/contributor-guide.md>`_; what
 LION records and how, in :doc:`records`.
 
 The idea
@@ -47,7 +47,7 @@ How the pieces connect
          ├──▶ LIONmodel (the network)  ◀──trains──  LIONsolver (the loop)
          │                                │            mini_batch_step(y, x)
          │                                ▼
-         │                          model.save: .pt (weights) + .json (records)
+         │                          model.save: .pt (weights) + .lion.json (records)
          │                                │
          └──▶ LIONReconstructor (model inside an algorithm) ──▶ Evaluation
 
@@ -152,7 +152,7 @@ run everywhere: training, validation, testing, ``ForwardReconstructor``.
 **Saving** (``LIONmodel.save``). ``save_final_results()`` calls
 ``model.save(file, training=..., dataset=..., loss=..., epoch=...)``, which
 writes two files: ``file.pt``, the weights and plain numbers only (loaded with
-``weights_only=True``); and ``file.json``, the model's spec
+``weights_only=True``); and ``file.lion.json``, the model's spec
 (``LION/utils/spec.py``), the environment record
 (``LION/utils/environment.py``), the data record
 (``LION/data_loaders/data_record.py``) and the training record
@@ -220,6 +220,18 @@ What each kind of piece defines, and what to do so it is part of LION. In
 every case: a docstring (its arguments, its paper, where it deviates), a
 ``cite()`` if it comes from a paper, one test of the feature, and a line in
 :doc:`methods`. The API reference finds new modules by itself.
+
+**A method from a paper is up to three pieces**, and each is added on its own:
+a **model** (the network), a **solver** (how a model is trained) and a
+**reconstructor** (how a trained model reconstructs). A paper may add one, two
+or all three. Noise2Inverse is a solver, and trains any LION model. LPD is a
+model, trained by the supervised solver. The adversarial regulariser is all
+three: its network, its training and its reconstruction. Keep them separate, so
+each also works with what LION already has (e.g. a new solver training another
+paper's model). A model says which dimensions it supports (2D, 3D; `#429
+<https://github.com/cat-imaging/LION/issues/429>`_). New methods are proposed
+with the "New method" issue form, and listed in `#408
+<https://github.com/cat-imaging/LION/issues/408>`_.
 
 A model
 ~~~~~~~
