@@ -14,6 +14,7 @@ point of use.
 
 from __future__ import annotations
 
+import functools
 import importlib
 import importlib.metadata
 from types import ModuleType
@@ -56,8 +57,11 @@ _INSTALL = (
 )
 
 
+@functools.lru_cache(maxsize=None)
 def _installed_version() -> str | None:
-    """TIGRE's installed version (its distribution's), or None if unknown."""
+    """TIGRE's installed version (its distribution's), or None if unknown.
+    Read once: reading it costs about half a millisecond, and TIGRE is
+    imported on every projection."""
     try:
         return importlib.metadata.version("tigre")
     except importlib.metadata.PackageNotFoundError:
