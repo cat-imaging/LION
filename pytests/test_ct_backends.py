@@ -26,6 +26,7 @@ from LION.operators.ct import (
     tv_min,
 )
 from LION.utils import spec
+from LION.utils.math import power_method
 
 
 def small_geometry(mode="fan", n=16, n_angles=12, n_detectors=24):
@@ -282,10 +283,11 @@ def _phantom(op):
 
 @pytest.mark.tomosipo
 @pytest.mark.parametrize("mode", ["fan", "parallel"])
-def test_sirt_and_tv_min_match_ts_algorithms(mode):
+def test_sirt_and_tv_min_match_ts_algorithms(mode, monkeypatch):
     """LION's SIRT and TV-min (torch, on the operator) are ts_algorithms' on
     the same tomosipo operator."""
     import ts_algorithms
+    import ts_algorithms.tv_min
 
     geometry = small_geometry(mode, n=64, n_angles=60, n_detectors=96)
     op = CTProjectionOp(geometry, backend="tomosipo")
@@ -295,12 +297,15 @@ def test_sirt_and_tv_min_match_ts_algorithms(mode):
     theirs = ts_algorithms.sirt(op._ts, sino, 20, min_constraint=0)
     torch.testing.assert_close(ours, theirs, rtol=1e-4, atol=1e-5)
 
-    # TV-min scales the operator by its norm, which ts_algorithms estimates
-    # with 10 power iterations from a random start: close, not equal
+    # TV-min divides the operator by its norm: LION's power_method; given the
+    # same norm (ts_algorithms' own estimate, 10 power iterations from a
+    # random start, is lower for fan beam), the iterations are the same
+    norm = float(power_method(op, device="cuda"))
+    monkeypatch.setattr(ts_algorithms.tv_min, "operator_norm", lambda A: norm)
     L = 2.0
     ours = tv_min(sino, op, lam=1e-3, num_iterations=50, L=L, verbose=0)
     theirs = ts_algorithms.tv_min2d(op._ts, sino, 1e-3, 50, L=L)
-    assert torch.linalg.norm(ours - theirs) < 0.02 * torch.linalg.norm(theirs)
+    torch.testing.assert_close(ours, theirs, rtol=1e-3, atol=1e-4)
 
 
 @pytest.mark.tigre
