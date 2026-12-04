@@ -28,8 +28,10 @@ with 0.2.0 don't load.
   (`tigre.algorithms`) on LION's sinograms and geometry.
 - **SIRT and TV-min in torch, on the CT operator**: ts_algorithms' `sirt`
   and `tv_min2d`, step for step, now for any backend, on the sinogram's
-  device. TV-min's operator norm is LION's `power_method` (seeded), not 10
-  power iterations from a random start.
+  device. TV-min divides the operator by its norm from LION's
+  `power_method`; ts_algorithms' `operator_norm` gave 1/sqrt(2) of it on fan
+  beams (both backends' power iterations agree), so the same `lam` weighs
+  TV differently there than with ts_algorithms.
 - **LION needs Python 3.11 or later** (TIGRE's oldest; 3.10 reached its end
   of life in October 2026).
 - **LION's CT geometry follows TIGRE's conventions**, whatever the backend:
