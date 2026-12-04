@@ -129,7 +129,10 @@ doesn't do.
   channel, so solvers, reconstructors and PnP rely on it. An operator whose
   images have no depth (e.g. PCM) uses the same shape for now (under
   discussion, issue #332). Measurements have whatever shape the operator
-  gives (CT: `(1, angles, detectors)`).
+  gives (CT: `(1, angles, detectors)`, LION's layout; TIGRE's is `(angles,
+  rows, detectors)`, the same memory in 2D. 3D will likely switch LION to
+  TIGRE's layout and break code that indexes sinogram axes: see the
+  developer guide's warning, and keep such indices in one place).
 - **`autograd()`** is the operator's author saying it can be differentiated:
   an operator of torch operations returns `(self, self.adjoint)`; one torch
   can't see into wraps itself in autograd functions (CT: TIGRE's PyTorch

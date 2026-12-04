@@ -17,7 +17,7 @@ The words LION uses are general, as an operator can be anything: its
 **domain** is what it is applied to (here the image), its **range** what it
 gives (here the sinogram). Next: :doc:`d02_parameters_and_specs`.
 
-Needs a GPU: LION's CT operator projects with tomosipo and ASTRA.
+Needs a GPU: LION's CT operator projects with TIGRE.
 """
 
 # %%
@@ -124,8 +124,9 @@ for ax, (I0, y) in zip(axes, noisy.items()):
 # Reconstructions
 # ---------------
 # LION's CT reconstructions take the measurements and the operator (or its
-# geometry): FDK (filtered backprojection), SIRT and TV minimisation, all from
-# tomosipo's algorithms, all batched.
+# geometry): FDK (filtered backprojection), SIRT and TV minimisation, all
+# batched, and all on the operator, whichever library computes it (TIGRE by
+# default; ``geometry.backend = "tomosipo"`` for tomosipo).
 
 from LION.operators.ct import fdk, sirt, tv_min
 

@@ -57,6 +57,26 @@ geometry) and make the operator themselves, so they work with any kind of
 operator. Each kind of operator (``LION/operators/ct``, ``pcm``) has its
 parameters, its operator, and the reconstructions only it has.
 
+.. warning::
+
+   **3D support will likely change the CT sinogram layout, and break code
+   written for 2D.** LION's CT images are ``(1, H, W)`` (``z, y, x``) and its
+   sinograms ``(1, angles, detectors)``: detector rows, angles, detector
+   columns. TIGRE, LION's CT backend, lays sinograms out as ``(angles, rows,
+   columns)``. For 2D slices, with one detector row, the two hold the same
+   memory: the operator permutes one into the other as a view, without a
+   copy. With 3D (several rows), the permutation would copy the sinogram on
+   every projection and backprojection, so LION will likely move to TIGRE's
+   layout when 3D comes.
+
+   Code that relies on the current layout will then break: anything that
+   indexes a sinogram's axes (angles at ``-2``, detectors at ``-1``), such as
+   models that treat the sinogram as an image (LPD's and LG's dual networks,
+   learned FBP filters), noise and splitting functions (Noise2Inverse splits
+   the angles), datasets that store or load sinograms (2DeteCT), and saved
+   records of sinogram shapes. Where you write such code, keep the axis
+   indices in one place, so the change is local.
+
 Following one training
 ----------------------
 

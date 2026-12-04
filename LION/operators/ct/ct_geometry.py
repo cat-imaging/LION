@@ -90,7 +90,9 @@ class Geometry(OperatorParameters):
     ``image_pos`` (mm, also ``(z, y, x)``); the rotation axis is z. ``angles``
     (radians): at angle 0 the source is on the +x axis, and the detector's
     centre on -x; angles increase counter-clockwise. Sinograms are
-    ``(detector rows, angles, detector columns)``.
+    ``(detector rows, angles, detector columns)``; 3D support will likely
+    change this to TIGRE's ``(angles, rows, columns)`` (see the developer
+    guide).
 
     ``backend``: the library that computes its operator, "tigre" (the
     default) or "tomosipo". It is saved with the geometry, so records say which
