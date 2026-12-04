@@ -113,9 +113,12 @@ with 0.2.0 don't load.
   image's slice magnified to the detector** (`Geometry.default_parameters`
   and its sparse presets: 1.07 mm, was 1 mm; `LIDC_IDRI.default_geometry`:
   1.78 mm, was 1 mm). Projections, simulated data and FDK don't change; the
-  backprojection (the operator's adjoint) is 0.935 times what it was, and is
-  closer to the projection's adjoint. Models that use it (LPD, LG, ...) give
-  slightly different results.
+  backprojection (the operator's adjoint) is divided by the row height: 0.935
+  times what it was for `Geometry.default_parameters`, 0.56 times for
+  LIDC-IDRI's experiments, and closer to the projection's adjoint. Models and
+  methods that use it (LPD, LG, PnP, AR's `estimate_alpha`, ...) give
+  different results; on the demos with LIDC-IDRI, PnP-ADMM and AR gained
+  0.5-1.3 dB.
 - One interface for each kind of piece: models take the operator's
   parameters first (#340); solvers take one argument order (#341); metrics
   take `(x, target, reduce, batched, data_range)` (#220, #261); `verbose` 0,
