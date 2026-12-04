@@ -132,15 +132,17 @@ doesn't do.
   gives (CT: `(1, angles, detectors)`).
 - **`autograd()`** is the operator's author saying it can be differentiated:
   an operator of torch operations returns `(self, self.adjoint)`; one torch
-  can't see into wraps itself in autograd functions (CT: tomosipo's
-  `to_autograd`). The base class raises. Don't wrap an operator outside its
+  can't see into wraps itself in autograd functions (CT: TIGRE's PyTorch
+  bindings, or tomosipo's `to_autograd`). Calling the operator and `adjoint`
+  compute without autograd. The base class raises. Don't wrap an operator outside its
   own folder.
 - **Backends.** An operator that different libraries can compute (CT:
-  tomosipo or TIGRE) says which in `op.backend`, and its parameters have a
-  `backend`: `"default"`, the library-wide choice (`set_ct_backend`), is
-  replaced by the backend used when the operator is made or the parameters
-  saved, so records say which one made a result and loading uses it again.
-  Code that needs one backend says so (`require_ct_backend`).
+  TIGRE, the default, or tomosipo) says which in `op.backend`, and its
+  parameters have a `backend`, saved with them, so records say which one made
+  a result and loading uses it again. There is no library-wide setting. Write
+  reconstructions on the operator (`op(x)`, `op.adjoint(y)`), so they work
+  with any backend (CT's SIRT and TV-min); code for one backend lives in its
+  module (`ct/_tigre.py`, `ct/_tomosipo.py`), TIGRE's first.
 - Splitting the measurements (Noise2Inverse, Sparse2Inverse) goes through the
   parameters: `split_count`, `split(indices)`, `split_measurements(y,
   indices)`. A kind that can't be split doesn't define them.

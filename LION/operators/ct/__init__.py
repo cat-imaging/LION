@@ -5,11 +5,10 @@
 # Author  : Ander Biguri
 # =============================================================================
 """Computed tomography: the geometry (the CT operator's parameters), the
-projection operator and its backend (tomosipo or TIGRE), noise and HU
+projection operator, computed by TIGRE (or tomosipo), noise and HU
 conversions, and CT reconstructions."""
 
-from LION.operators.ct.backend import CT_BACKENDS, ct_backend, set_ct_backend
-from LION.operators.ct.ct_geometry import Geometry
+from LION.operators.ct.ct_geometry import CT_BACKENDS, Geometry
 from LION.operators.ct.CTProjectionOp import CTProjectionOp
 from LION.operators.ct.fdk import fdk
 from LION.operators.ct.sirt import sirt
@@ -20,9 +19,7 @@ __all__ = [
     "CT_BACKENDS",
     "CTProjectionOp",
     "Geometry",
-    "ct_backend",
     "fdk",
-    "set_ct_backend",
     "sirt",
     "tigre_algorithm",
     "tv_min",

@@ -4,11 +4,9 @@
 #
 # Author  : Ander Biguri
 # =============================================================================
-"""Classical algorithms without CT: batching of per-sample reconstructions,
-conjugate gradient, FISTA and SPGL1. FDK/FBP with tomosipo is in test_ct.py."""
-
-import sys
-import types
+"""Classical algorithms without a CT backend: batching of per-sample
+reconstructions, SIRT and TV-min (on a matrix), conjugate gradient, FISTA and
+SPGL1. FDK/FBP is in test_ct.py."""
 
 import pytest
 import torch
@@ -18,7 +16,11 @@ from LION.operators.ct._batching import batched_reconstruction
 from LION.classical_algorithms.conjugate_gradient import conjugate_gradient
 from LION.classical_algorithms.spgl1_torch import spgl1_torch
 from LION.operators import CompositeOp, Wavelet2D
+from LION.operators.ct import sirt, tv_min
+from LION.operators.ct.tv_min import grad_2d
+from LION.utils.math import power_method
 from LION.operators.pcm import PhotocurrentMapOp, Subsampler
+from pytests.helpers import ImageMatrixOp
 
 # --------------------------------------------------------------------------
 # Batching (fdk/sirt/tv_min reconstruct one sample at a time)
@@ -40,29 +42,97 @@ def test_batched_and_single_sample(monkeypatch):
     single = batched_reconstruction(_sum_recon, sino[0], FakeCTOp())
     assert single.shape == (1, 4, 4)
 
-    # SIRT and TV-min call ts_algorithms once per sample, with that sample, and
-    # refuse an empty batch.
-    for name in ["sirt", "tv_min"]:
-        from LION.operators import ct
 
-        given = []
+# --------------------------------------------------------------------------
+# SIRT and TV-min (torch, on any operator; against ts_algorithms in
+# test_ct_backends.py)
 
-        def one_sample(op, sino, *rest, **kwargs):
-            given.append(sino)
-            return torch.zeros(op.domain_shape)
 
-        module = types.ModuleType("ts_algorithms")
-        module.sirt = module.tv_min2d = one_sample
-        monkeypatch.setitem(sys.modules, "ts_algorithms", module)
-        recon = getattr(ct, name)
-        arguments = {"num_iterations": 2} if name == "sirt" else {"lam": 0.1}
+def small_system(n=6, m=50, batch=2):
+    """A positive matrix operator on (1, n, n) images, and sinograms of two
+    images (piecewise constant)."""
+    generator = torch.Generator().manual_seed(0)
+    A = torch.rand(m, n * n, generator=generator)
+    op = ImageMatrixOp(A, (1, n, n), range_shape=(1, 1, m))
+    x = torch.zeros(batch, 1, n, n)
+    x[0, 0, 1:4, 2:5] = 1.0
+    x[1, 0, 2:6, 0:3] = 0.5
+    sino = torch.stack([op(xi) for xi in x])
+    return op, x, sino
 
-        sino = torch.rand(2, 1, 5, 6)
-        assert recon(sino, FakeCTOp(), **arguments).shape == (2, 1, 4, 4)
-        assert [g.shape for g in given] == [(1, 5, 6), (1, 5, 6)]
-        torch.testing.assert_close(given[1], sino[1])
-        with pytest.raises(ValueError):
-            recon(torch.rand(0, 1, 5, 6), FakeCTOp(), **arguments)
+
+def test_sirt_steps():
+    """SIRT's iterations: x <- x - C A^T (R (A x - y)), clamped, per sample."""
+    op, x, sino = small_system()
+    A = op.A
+    R = 1 / (A @ torch.ones(A.shape[1]))
+    C = 1 / (A.T @ torch.ones(A.shape[0]))
+    expected = torch.zeros(A.shape[1])
+    for _ in range(3):
+        expected = expected - C * (A.T @ (R * (A @ expected - sino[1].reshape(-1))))
+        expected = expected.clamp(min=0)
+    recon = sirt(sino, op, 3, min_constraint=0, verbose=0)
+    assert recon.shape == x.shape
+    torch.testing.assert_close(recon[1].reshape(-1), expected)
+    torch.testing.assert_close(
+        sirt(sino[1], op, 3, min_constraint=0, verbose=0), recon[1]
+    )
+
+    # one initial guess per sample, and callbacks that stop the iterations
+    calls = []
+    x_init = torch.rand(2, 1, 6, 6)
+    stop_at_once = sirt(
+        sino,
+        op,
+        10,
+        x_init=x_init,
+        verbose=0,
+        callbacks=[lambda x, i: calls.append(i) or True],
+    )
+    assert calls == [0, 0]
+    torch.testing.assert_close(
+        stop_at_once, sirt(sino, op, 1, x_init=x_init, verbose=0)
+    )
+    with pytest.raises(ValueError):
+        sirt(torch.rand(0, 1, 1, 50), op, 2)
+
+
+def test_tv_min_minimises_its_objective():
+    """TV-min's objective, 1/2 ||A x - y||^2 + lam TV(x) with A and y divided
+    by A's norm, decreases with the iterations, below the true image's."""
+    op, x, sino = small_system(m=30)  # fewer measurements than pixels
+    scale = float(power_method(op))
+
+    def objective(u, y, lam=1e-3):
+        residual = (op(u) - y) / scale
+        tv = torch.linalg.vector_norm(grad_2d(u), dim=1).sum()
+        return 0.5 * (residual**2).sum() + lam * tv
+
+    short = tv_min(sino, op, lam=1e-3, num_iterations=100, verbose=0)
+    recon = tv_min(sino, op, lam=1e-3, num_iterations=1000, verbose=0)
+    assert recon.shape == x.shape
+    for i in range(2):
+        assert objective(recon[i], sino[i]) < objective(short[i], sino[i])
+        assert objective(recon[i], sino[i]) < objective(x[i], sino[i])
+    torch.testing.assert_close(
+        tv_min(sino[0], op, lam=1e-3, num_iterations=50, verbose=0),
+        tv_min(sino, op, lam=1e-3, num_iterations=50, verbose=0)[0],
+    )
+
+    non_negative = tv_min(
+        sino, op, lam=1e-3, num_iterations=50, non_negativity=True, verbose=0
+    )
+    assert (non_negative >= 0).all()
+    calls = []
+    tv_min(
+        sino[0],
+        op,
+        1e-3,
+        50,
+        verbose=0,
+        callbacks=[lambda x, i: calls.append(i) or i == 4],
+    )
+    assert calls == list(range(5))
 
 
 # --------------------------------------------------------------------------

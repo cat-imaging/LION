@@ -13,8 +13,11 @@ import warnings
 
 import numpy as np
 
-from LION.operators.ct.backend import CT_BACKENDS, resolve_ct_backend
-from LION.utils.parameter import DEFAULT_BACKEND, LIONParameter, OperatorParameters
+from LION.utils.parameter import LIONParameter, OperatorParameters
+
+#: The libraries that can compute LION's CT operator: TIGRE (the default) and
+#: tomosipo (with astra).
+CT_BACKENDS = ("tigre", "tomosipo")
 
 # Each triple (shape, size, spacing) is fixed by any two of its values:
 # size = shape * spacing.
@@ -89,10 +92,9 @@ class Geometry(OperatorParameters):
     centre on -x; angles increase counter-clockwise. Sinograms are
     ``(detector rows, angles, detector columns)``.
 
-    ``backend``: the library that computes its operator, "tomosipo" or
-    "tigre"; ``"default"`` (unless set): the one chosen with
-    ``LION.operators.ct.set_ct_backend``, replaced by it when the operator is
-    made or the geometry saved, so records say which backend was used.
+    ``backend``: the library that computes its operator, "tigre" (the
+    default) or "tomosipo". It is saved with the geometry, so records say which
+    backend made a result and loading uses it again.
 
     ``check_geometry()`` checks that a geometry is complete and consistent. It
     runs when an operator is built from the geometry and when the geometry is
@@ -100,8 +102,8 @@ class Geometry(OperatorParameters):
     triple that disagree), because a geometry can be filled in afterwards.
     """
 
-    #: "default" (``set_ct_backend``'s), "tomosipo" or "tigre"; set by __init__.
-    backend = DEFAULT_BACKEND
+    #: "tigre" or "tomosipo" (``CT_BACKENDS``); set by __init__.
+    backend = "tigre"
 
     def __init__(self, **kwargs):
         # __init__ also runs again on an existing geometry (load()):
@@ -121,7 +123,7 @@ class Geometry(OperatorParameters):
 
         self.angles = kwargs.get("angles", None)
 
-        self.backend = kwargs.get("backend", DEFAULT_BACKEND)
+        self.backend = kwargs.get("backend", "tigre")
 
         for triple in _TRIPLES:
             given = _triple_values(self, triple)
@@ -166,25 +168,19 @@ class Geometry(OperatorParameters):
 
     def spec_kwargs(self):
         """The values a spec of this geometry holds (``LION.utils.spec``), after
-        ``check_geometry()``: only the values that were set, with the backend
-        that is used for ``"default"``."""
+        ``check_geometry()``: only the values that were set."""
         check_geometry(self)
-        kwargs = dict(vars(self))
-        kwargs["backend"] = _resolved_backend(self)
-        return kwargs
+        return dict(vars(self))
 
     def serialize(self):
         """The geometry as a dict, after ``check_geometry()``: only the values
-        that were set, not the computed ones, with the backend that is used for
-        ``"default"``."""
+        that were set, not the computed ones."""
         check_geometry(self)
-        d = super().serialize()
-        d["backend"] = _resolved_backend(self)
-        return d
+        return super().serialize()
 
     def make_operator(self):
         """The CT operator for this geometry (``CTProjectionOp``), computed by
-        its ``backend``; ``"default"`` is replaced by the backend used."""
+        its ``backend``."""
         from LION.operators.ct.CTProjectionOp import CTProjectionOp
 
         return CTProjectionOp(self)
@@ -331,7 +327,7 @@ class Geometry(OperatorParameters):
         string = []
         string.append("CT Geometry")
         string.append("CT type/mode = " + self.mode)
-        string.append("Backend = " + str(getattr(self, "backend", DEFAULT_BACKEND)))
+        string.append("Backend = " + str(getattr(self, "backend", "tigre")))
         string.append("-----")
         string.append(
             "Distance from source to detector (DSD) = " + str(self.dsd) + " mm"
@@ -349,10 +345,13 @@ class Geometry(OperatorParameters):
         return "\n".join(string)
 
 
-def _resolved_backend(geometry) -> str:
-    """The geometry's backend, with ``"default"`` replaced by the library-wide
-    one (``set_ct_backend``)."""
-    return resolve_ct_backend(getattr(geometry, "backend", DEFAULT_BACKEND))
+def check_ct_backend(backend: str) -> str:
+    """``backend``, or a ValueError if it isn't one of ``CT_BACKENDS``."""
+    if backend not in CT_BACKENDS:
+        raise ValueError(
+            f"CT backend {backend!r} not supported; it must be one of {CT_BACKENDS}"
+        )
+    return backend
 
 
 def _disagree_message(triple, given) -> str:
@@ -422,7 +421,7 @@ def check_geometry(geometry: Geometry) -> None:
     - ``image_pos`` is 3 finite numbers;
     - ``angles`` is a 1-D array of finite numbers;
     - fan beam: ``dso`` and ``dsd`` are positive, with ``dsd >= dso``;
-    - ``backend`` is "default" or one of ``CT_BACKENDS``.
+    - ``backend`` is one of ``CT_BACKENDS``.
     """
 
     if not isinstance(geometry, Geometry):
@@ -490,12 +489,9 @@ def check_geometry(geometry: Geometry) -> None:
                 f"({float(geometry.dso)}): the detector is beyond the centre"
             )
 
-    backend = getattr(geometry, "backend", DEFAULT_BACKEND)
-    if backend != DEFAULT_BACKEND and backend not in CT_BACKENDS:
-        problems.append(
-            f"backend is {backend!r}; it must be {DEFAULT_BACKEND!r} or one of "
-            f"{CT_BACKENDS}"
-        )
+    backend = getattr(geometry, "backend", "tigre")
+    if backend not in CT_BACKENDS:
+        problems.append(f"backend is {backend!r}; it must be one of {CT_BACKENDS}")
 
     if problems:
         raise ValueError("Invalid CT geometry:\n- " + "\n- ".join(problems))

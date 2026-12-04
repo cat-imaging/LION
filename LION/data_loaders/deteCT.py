@@ -9,6 +9,7 @@
 import pandas as pd
 import torch
 import numpy as np
+import copy
 import warnings
 from LION.utils import paths
 from LION.utils.parameter import LIONParameter
@@ -85,7 +86,8 @@ class deteCT(LIONDataset):
         - ``training_proportion``, ``validation_proportion``,
           ``test_proportion``: of the samples, split in order (0.8, 0.1, 0.1);
         - ``do_recon``: reconstruct the images here, with ``recon_algo``
-          ("nag_ls" or "fdk"), instead of loading the dataset's (False);
+          ("nag_ls" or "fdk", ts_algorithms', with tomosipo), instead of
+          loading the dataset's (False);
         - ``flat_field_correction``, ``dark_field_correction``,
           ``log_transform``: of the raw projections (True);
         - ``query``: a pandas query of the data record, to select slices (e.g.
@@ -343,6 +345,13 @@ class deteCT(LIONDataset):
         """The CT operator of the dataset's geometry."""
         return self.geometry.make_operator()
 
+    def _reconstruction_operator(self):
+        """tomosipo's operator of the dataset's geometry, for ts_algorithms'
+        reconstructions (``do_recon``); the dataset's geometry is unchanged."""
+        from LION.operators.ct.CTProjectionOp import CTProjectionOp
+
+        return CTProjectionOp(copy.deepcopy(self.geometry), backend="tomosipo")._ts
+
     def sample_ids(self):
         """What each sample is, in order: its slice identifier."""
         return [str(i) for i in self.slice_dataframe["slice_identifier"]]
@@ -561,7 +570,7 @@ class deteCT(LIONDataset):
             # Even if input is recon, we may want to actually do it ourselves.
             if self.do_recon:
                 sinogram = self.__load_and_preprocess_sinogram__(index, self.input_mode)
-                op = self.get_operator()
+                op = self._reconstruction_operator()
                 if self.recon_algo == "nag_ls":
                     input = nag_ls(op, sinogram, 100, min_constraint=0)
                 elif self.recon_algo == "fdk":
@@ -590,7 +599,7 @@ class deteCT(LIONDataset):
                 )
                 self.add_noise = noise
 
-                op = self.get_operator()
+                op = self._reconstruction_operator()
                 if self.recon_algo == "nag_ls":
                     target = nag_ls(op, sinogram, 100, min_constraint=0)
                 elif self.recon_algo == "fdk":

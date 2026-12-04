@@ -6,10 +6,10 @@
 # =============================================================================
 """Import TIGRE only where CT functionality needs it.
 
-TIGRE is one of LION's CT backends (``LION.operators.ct.backend``). It is
-compiled with CUDA, so it is optional: CT functions import it through
-``import_tigre``, so that a missing installation gives a clear error at the
-point of use.
+TIGRE is LION's default CT backend, installed with LION (its prebuilt wheels,
+on Linux and Windows x86-64). It runs on NVIDIA GPUs with CUDA, so it may be
+missing or fail to load elsewhere: CT functions import it through
+``import_tigre``, so that this gives a clear error at the point of use.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ import importlib
 import importlib.metadata
 from types import ModuleType
 
-#: The TIGRE release LION installs (its ``tigre`` extra) and is tested with,
+#: The TIGRE release LION installs and is tested with,
 #: and the oldest it works with: its ``Ax``/``Atb`` keep PyTorch CUDA tensors
 #: on their GPU (from 3.3.0), and its parallel-beam matched backprojection is
 #: scaled like the cone-beam one (from 3.3.2).
@@ -50,10 +50,12 @@ def import_tigre(
 
 
 _INSTALL = (
-    f"Install TIGRE {TIGRE_VERSION} or later (it needs the CUDA toolkit): pip install "
+    f"LION installs TIGRE {TIGRE_VERSION} on Linux and Windows x86-64 (its "
+    "prebuilt wheels, which need an NVIDIA driver). Elsewhere, build it (it "
+    "needs the CUDA toolkit): pip install "
     f'"tigre @ git+https://github.com/CERN/TIGRE.git@v{TIGRE_VERSION}" '
-    "(TIGRE isn't on PyPI: `pip install tigre` installs another package), "
-    'or use the tomosipo backend: LION.operators.ct.set_ct_backend("tomosipo").'
+    "(TIGRE isn't on PyPI: `pip install tigre` installs another package). Or "
+    'use the tomosipo backend: CTProjectionOp(geometry, backend="tomosipo").'
 )
 
 

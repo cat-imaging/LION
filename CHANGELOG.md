@@ -16,15 +16,22 @@ with 0.2.0 don't load.
 
 ### Added
 
-- **TIGRE as a CT backend** (`LION.operators.ct.set_ct_backend("tigre")`,
-  or `geometry.backend`): projection, backprojection, autograd and FDK with
-  TIGRE (3.3.2 or later, through its PyTorch bindings) on the tensors' GPU.
-  tomosipo stays the default for now. A geometry's `backend` ("default"
-  unless set) is replaced by the backend used, so records say which one made
-  a result, and loading uses it again.
-  `Operator.backend` says which library computes an operator. SIRT and TV-min
-  need tomosipo (for now). `LION.operators.ct.tigre_algorithm` runs any of
-  TIGRE's algorithms (`tigre.algorithms`) on LION's sinograms and geometry.
+- **TIGRE is LION's CT backend** (3.3.2 or later, installed with LION from
+  its prebuilt wheels on Linux and Windows x86-64): projection,
+  backprojection, autograd (TIGRE's PyTorch bindings) and FDK, on the
+  tensors' GPU. tomosipo is the other backend, chosen per geometry
+  (`geometry.backend = "tomosipo"`) or operator
+  (`CTProjectionOp(geometry, backend="tomosipo")`); the backend is saved with
+  the geometry, so records say which one made a result, and loading uses it
+  again. `Operator.backend` says which library computes an operator.
+  `LION.operators.ct.tigre_algorithm` runs any of TIGRE's algorithms
+  (`tigre.algorithms`) on LION's sinograms and geometry.
+- **SIRT and TV-min in torch, on the CT operator**: ts_algorithms' `sirt`
+  and `tv_min2d`, step for step, now for any backend, on the sinogram's
+  device. TV-min's operator norm is LION's `power_method` (seeded), not 10
+  power iterations from a random start.
+- **LION needs Python 3.11 or later** (TIGRE's oldest; 3.10 reached its end
+  of life in October 2026).
 - **LION's CT geometry follows TIGRE's conventions**, whatever the backend:
   at angle 0 the source is on +x (it was tomosipo's -y), counter-clockwise;
   tomosipo's operator gets the angles + pi/2. The same angles now describe
@@ -86,6 +93,13 @@ with 0.2.0 don't load.
 
 ### Changed
 
+- **CT operators are TIGRE's unless a geometry says otherwise** (they were
+  tomosipo's). On LION's geometries, TIGRE's projections are within 0.1% of
+  tomosipo's, its backprojections within 1.5-1.7% (2DeteCT: 0.3%) and its
+  FDK within 1e-4, and it is about 3 times faster (LPD's training step: 249
+  to 137 ms on an RTX 4070). Models that use the adjoint (LPD, LG) train
+  slightly differently. The 2DeteCT loader's own reconstructions
+  (`do_recon`) stay ts_algorithms', with tomosipo.
 - **The simulated fan-beam geometries' detector rows are as high as the
   image's slice magnified to the detector** (`Geometry.default_parameters`
   and its sparse presets: 1.07 mm, was 1 mm; `LIDC_IDRI.default_geometry`:

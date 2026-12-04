@@ -184,7 +184,9 @@ def test_operator_norm():
 
 @pytest.mark.tomosipo
 def test_ct_operator_norm():
-    ct_op = Geometry.default_parameters().make_operator()
+    geometry = Geometry.default_parameters()
+    geometry.backend = "tomosipo"
+    ct_op = geometry.make_operator()
     # the value computed with tomosipo (not checked otherwise)
     torch.testing.assert_close(
         power_method(ct_op).item(), 266.8957824707031, atol=1e-2, rtol=1e-2
