@@ -35,7 +35,8 @@ with 0.2.0 don't load.
   (as FISTA): ts_algorithms' `operator_norm` gave 1/sqrt(2) of it on fan beams
   (both backends' power iterations agree), so the same `lam` weighs TV
   differently there than with ts_algorithms; its `ATA_max_eigenvalue`, an
-  upper bound, gave NAG-LS steps up to 1% smaller.
+  upper bound on the backprojection after the projection, gave NAG-LS steps
+  6% smaller on 2DeteCT (the backprojection isn't the exact adjoint).
 - **LION needs Python 3.11 or later** (TIGRE's oldest; 3.10 reached its end
   of life in October 2026).
 - **LION's CT geometry follows TIGRE's conventions**, whatever the backend:
