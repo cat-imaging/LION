@@ -298,8 +298,13 @@ def test_sirt_tv_min_and_nag_ls_match_ts_algorithms(mode, monkeypatch):
     theirs = ts_algorithms.sirt(op._ts, sino, 20, min_constraint=0)
     torch.testing.assert_close(ours, theirs, rtol=1e-4, atol=1e-5)
 
-    ours = nag_ls(sino, op, 20, min_constraint=0, verbose=0)
-    theirs = ts_algorithms.nag_ls(op._ts, sino, 20, min_constraint=0)
+    # at the same step: LION's default comes from power_method, ts_algorithms'
+    # from an upper bound of its A^T A's largest eigenvalue
+    max_eigen = float(power_method(op, device="cuda")) ** 2
+    ours = nag_ls(sino, op, 20, max_eigen=max_eigen, min_constraint=0, verbose=0)
+    theirs = ts_algorithms.nag_ls(
+        op._ts, sino, 20, max_eigen=max_eigen, min_constraint=0
+    )
     assert torch.linalg.norm(ours - theirs) < 1e-4 * torch.linalg.norm(theirs)
 
     # TV-min divides the operator by its norm: LION's power_method; given the
