@@ -20,6 +20,7 @@ from LION.operators.ct._batching import (
 )
 from LION.operators.ct.ct_geometry import Geometry
 from LION.operators.Operator import Operator
+from LION.utils.math import power_method
 
 
 def nag_ls(
@@ -44,12 +45,14 @@ def nag_ls(
         min_x ||A x - y||^2 + l2_regularization ||x||^2.
 
     It is ts_algorithms' ``nag_ls``, in torch on the operator, so it works with
-    any backend, on the sinogram's device.
+    any backend, on the sinogram's device; its default step comes from LION's
+    ``power_method`` (ts_algorithms' from an upper bound of the eigenvalue,
+    up to 1% larger).
 
     ``op``: the CT operator, or a Geometry to build it from. ``max_eigen``:
-    the largest eigenvalue of A^T A, which sets the step size (estimated with
-    ``ata_max_eigenvalue`` if None; for many reconstructions with one
-    geometry, estimate it once). ``min_constraint``, ``max_constraint``:
+    the largest eigenvalue of A^T A, which sets the step size: if None,
+    ``power_method(op) ** 2`` (LION's, as FISTA's step); for many
+    reconstructions with one geometry, compute it once. ``min_constraint``, ``max_constraint``:
     values clamped to at each iteration (None: not clamped). ``x_init``: the
     initial guess (zeros if None), one shared by all samples or one per
     sample. ``volume_mask``, ``projection_mask``: voxels and detector pixels
@@ -83,41 +86,6 @@ def nag_ls(
 
 
 @torch.no_grad()
-def ata_max_eigenvalue(
-    op,
-    num_iterations: int = 50,
-    stop_ratio: float = 1.01,
-    volume_mask: Optional[torch.Tensor] = None,
-    projection_mask: Optional[torch.Tensor] = None,
-    device=None,
-) -> float:
-    """The largest eigenvalue of A^T A, from above: power iterations from an
-    image of ones, with the lowest and highest ratios between successive
-    iterates as bounds (Collatz-Wielandt; A^T A must be non-negative, as CT's
-    is). Stops after ``num_iterations`` or once the bounds are within
-    ``stop_ratio``; returns the upper bound (ts_algorithms'
-    ``ATA_max_eigenvalue``)."""
-    x = torch.ones(op.domain_shape, device=device)
-    if volume_mask is not None:
-        x = x * volume_mask
-    upper = lower = torch.tensor(float("nan"))
-    for _ in range(num_iterations):
-        y = op(x)
-        if projection_mask is not None:
-            y = y * projection_mask
-        x_next = op.adjoint(y)
-        if volume_mask is not None:
-            x_next = x_next * volume_mask
-        ratio = x_next / x
-        lower = torch.min(torch.nan_to_num(ratio, nan=float("inf")))
-        upper = torch.max(torch.nan_to_num(ratio, nan=float("-inf")))
-        x = x_next / ((upper + lower) / 2)
-        if upper / lower <= stop_ratio:
-            break
-    return float(upper)
-
-
-@torch.no_grad()
 def _nag_ls_sample(
     op,
     y,
@@ -133,13 +101,8 @@ def _nag_ls_sample(
     callbacks,
 ):
     device = y.device
-    if max_eigen is None:
-        max_eigen = ata_max_eigenvalue(
-            op,
-            volume_mask=volume_mask,
-            projection_mask=projection_mask,
-            device=device,
-        )
+    if max_eigen is None:  # masks only lower it: the step stays safe
+        max_eigen = float(power_method(op, device=device)) ** 2
     L = 2 * (max_eigen + l2_regularization)  # the gradient's Lipschitz constant
     if x_init is None:
         x = torch.zeros(op.domain_shape, device=device)

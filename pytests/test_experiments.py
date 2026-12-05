@@ -121,8 +121,8 @@ def test_detect_loader_adds_noise_with_the_slice_I0(tmp_path, monkeypatch):
 @pytest.mark.filterwarnings("ignore:You are not using any detector query")
 def test_detect_reconstructs_with_lion(tmp_path, monkeypatch):
     """do_recon: LION's NAG-LS (100 iterations, non-negative; A^T A's largest
-    eigenvalue estimated once per dataset) or FDK (unclipped), with the
-    dataset's operator."""
+    eigenvalue, power_method's squared, once per dataset) or FDK (unclipped),
+    with the dataset's operator."""
     import LION.data_loaders.deteCT as detect_module
 
     data = fake_detect(tmp_path, "train")
@@ -130,7 +130,7 @@ def test_detect_reconstructs_with_lion(tmp_path, monkeypatch):
     monkeypatch.setattr(data, "get_operator", lambda: "op")
     monkeypatch.setattr(
         detect_module,
-        "ata_max_eigenvalue",
+        "power_method",
         lambda op, device: calls.append("eig") or 7.0,
     )
     monkeypatch.setattr(
@@ -154,8 +154,8 @@ def test_detect_reconstructs_with_lion(tmp_path, monkeypatch):
     data._reconstruct(sino)
     assert calls == [
         "eig",
-        ("nag_ls", "op", 100, 7.0, 0),
-        ("nag_ls", "op", 100, 7.0, 0),
+        ("nag_ls", "op", 100, 49.0, 0),
+        ("nag_ls", "op", 100, 49.0, 0),
         ("fdk", "op", False),
     ]
     data.recon_algo = "sirt"

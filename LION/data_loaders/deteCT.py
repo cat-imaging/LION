@@ -15,7 +15,8 @@ from LION.utils.parameter import LIONParameter
 import LION.operators.ct.ct_geometry as ctgeo
 from LION.operators.ct.ct_geometry import Geometry
 from LION.operators.ct.fdk import fdk
-from LION.operators.ct.nag_ls import ata_max_eigenvalue, nag_ls
+from LION.operators.ct.nag_ls import nag_ls
+from LION.utils.math import power_method
 from LION.utils.rng import seeded
 from LION.utils.device import default_device
 from LION.data_loaders.LIONDataset import LIONDataset
@@ -361,7 +362,7 @@ class deteCT(LIONDataset):
                 f"recon_algo must be 'nag_ls' or 'fdk', not {self.recon_algo!r}"
             )
         if getattr(self, "_max_eigen", None) is None:  # once per dataset
-            self._max_eigen = ata_max_eigenvalue(op, device=self.device)
+            self._max_eigen = float(power_method(op, device=self.device)) ** 2
         return nag_ls(
             sinogram, op, 100, max_eigen=self._max_eigen, min_constraint=0, verbose=0
         )

@@ -17,7 +17,6 @@ from LION.classical_algorithms.conjugate_gradient import conjugate_gradient
 from LION.classical_algorithms.spgl1_torch import spgl1_torch
 from LION.operators import CompositeOp, Wavelet2D
 from LION.operators.ct import nag_ls, sirt, tv_min
-from LION.operators.ct.nag_ls import ata_max_eigenvalue
 from LION.operators.ct.tv_min import grad_2d
 from LION.utils.math import power_method
 from LION.operators.pcm import PhotocurrentMapOp, Subsampler
@@ -100,13 +99,10 @@ def test_sirt_steps():
 
 def test_nag_ls_steps():
     """Nesterov's accelerated gradient on ||A x - y||^2: x <- z - (2 / L)
-    A^T (A z - y), then momentum, with L = 2 max eig(A^T A); the eigenvalue
-    from above, by power iterations from ones."""
+    A^T (A z - y), then momentum, with L = 2 max eig(A^T A)."""
     op, x, sino = small_system()
     A = op.A
     largest = float(torch.linalg.eigvalsh(A.T @ A).max())
-    estimate = ata_max_eigenvalue(op, num_iterations=200, stop_ratio=1.0001)
-    assert largest <= estimate * 1.0001 and estimate <= largest * 1.001
 
     L, y = 2 * largest, sino[1].reshape(-1)
     xk = z = torch.zeros(A.shape[1])
