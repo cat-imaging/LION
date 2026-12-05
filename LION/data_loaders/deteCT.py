@@ -9,13 +9,13 @@
 import pandas as pd
 import torch
 import numpy as np
-import copy
 import warnings
 from LION.utils import paths
 from LION.utils.parameter import LIONParameter
 import LION.operators.ct.ct_geometry as ctgeo
 from LION.operators.ct.ct_geometry import Geometry
-from LION.utils.tomosipo_import import import_tomosipo
+from LION.operators.ct.fdk import fdk
+from LION.operators.ct.nag_ls import ata_max_eigenvalue, nag_ls
 from LION.utils.rng import seeded
 from LION.utils.device import default_device
 from LION.data_loaders.LIONDataset import LIONDataset
@@ -86,7 +86,7 @@ class deteCT(LIONDataset):
         - ``training_proportion``, ``validation_proportion``,
           ``test_proportion``: of the samples, split in order (0.8, 0.1, 0.1);
         - ``do_recon``: reconstruct the images here, with ``recon_algo``
-          ("nag_ls" or "fdk", ts_algorithms', with tomosipo), instead of
+          ("nag_ls" or "fdk", LION's, with the geometry's backend), instead of
           loading the dataset's (False);
         - ``flat_field_correction``, ``dark_field_correction``,
           ``log_transform``: of the raw projections (True);
@@ -347,12 +347,24 @@ class deteCT(LIONDataset):
         """The CT operator of the dataset's geometry."""
         return self.geometry.make_operator()
 
-    def _reconstruction_operator(self):
-        """tomosipo's operator of the dataset's geometry, for ts_algorithms'
-        reconstructions (``do_recon``); the dataset's geometry is unchanged."""
-        from LION.operators.ct.CTProjectionOp import CTProjectionOp
-
-        return CTProjectionOp(copy.deepcopy(self.geometry), backend="tomosipo")._ts
+    def _reconstruct(self, sinogram):
+        """The reconstruction of one ``sinogram`` (``do_recon``), with
+        ``recon_algo``: "nag_ls", 100 iterations of least squares kept
+        non-negative, or "fdk", unclipped; on the dataset's device, with its
+        geometry's operator."""
+        op = self.get_operator()
+        sinogram = sinogram.to(self.device)
+        if self.recon_algo == "fdk":
+            return fdk(sinogram, op, clip=False)
+        if self.recon_algo != "nag_ls":
+            raise ValueError(
+                f"recon_algo must be 'nag_ls' or 'fdk', not {self.recon_algo!r}"
+            )
+        if getattr(self, "_max_eigen", None) is None:  # once per dataset
+            self._max_eigen = ata_max_eigenvalue(op, device=self.device)
+        return nag_ls(
+            sinogram, op, 100, max_eigen=self._max_eigen, min_constraint=0, verbose=0
+        )
 
     def sample_ids(self):
         """What each sample is, in order: its slice identifier."""
@@ -559,9 +571,6 @@ class deteCT(LIONDataset):
         return segmentation
 
     def __getitem__(self, index):
-        ts_algorithms = import_tomosipo("ts_algorithms", "deteCT")
-        fdk, nag_ls = ts_algorithms.fdk, ts_algorithms.nag_ls
-
         index = int(index)  # cast to int
 
         # If input is sinogram, we need to load the sinogram
@@ -572,11 +581,7 @@ class deteCT(LIONDataset):
             # Even if input is recon, we may want to actually do it ourselves.
             if self.do_recon:
                 sinogram = self.__load_and_preprocess_sinogram__(index, self.input_mode)
-                op = self._reconstruction_operator()
-                if self.recon_algo == "nag_ls":
-                    input = nag_ls(op, sinogram, 100, min_constraint=0)
-                elif self.recon_algo == "fdk":
-                    input = fdk(op, sinogram)
+                input = self._reconstruct(sinogram)
             else:
                 # Otherwise just load the recon
                 input = self.__load_and_preprocess_reconstruction__(
@@ -601,11 +606,7 @@ class deteCT(LIONDataset):
                 )
                 self.add_noise = noise
 
-                op = self._reconstruction_operator()
-                if self.recon_algo == "nag_ls":
-                    target = nag_ls(op, sinogram, 100, min_constraint=0)
-                elif self.recon_algo == "fdk":
-                    target = fdk(op, sinogram)
+                target = self._reconstruct(sinogram)
             else:
                 target = self.__load_and_preprocess_reconstruction__(
                     index, self.target_mode

@@ -60,7 +60,7 @@ class CTProjectionOp(Operator):
         write them (for tomosipo's ``to_autograd``)."""
         if self.backend == "tomosipo":
             return self._ts._fp(x, out=out)
-        sino = _tigre.project(self, x)
+        sino = _tigre.Ax(self, x)
         if out is None:
             return sino
         return out.copy_(sino)
@@ -70,13 +70,13 @@ class CTProjectionOp(Operator):
         ``op(x)``, rather than this method (as for torch modules)."""
         if self.backend == "tomosipo":
             return self._ts._fp(x)
-        return _tigre.project(self, x)
+        return _tigre.Ax(self, x)
 
     def adjoint(self, y: torch.Tensor) -> torch.Tensor:
         """The backprojection of the projections ``y``."""
         if self.backend == "tomosipo":
             return self._ts._bp(y)
-        return _tigre.backproject(self, y)
+        return _tigre.Atb(self, y)
 
     def autograd(self):
         """Autograd versions of the operator and its adjoint, on batches:
@@ -86,11 +86,8 @@ class CTProjectionOp(Operator):
         if self.backend == "tomosipo":
             from LION.operators.ct import _tomosipo
 
-            return _tomosipo.autograd(self)
-        return (
-            lambda x: _tigre.project(self, x, differentiable=True),
-            lambda y: _tigre.backproject(self, y, differentiable=True),
-        )
+            return _tomosipo.to_autograd(self)
+        return _tigre.to_autograd(self)
 
     def default_reconstruction_fn(self):
         """``fdk``: FDK (fan or cone beam) or FBP (parallel beam), clipped at 0."""

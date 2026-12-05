@@ -6,8 +6,8 @@
 # =============================================================================
 """The TIGRE backend of ``CTProjectionOp`` (LION's default): LION's geometry
 as TIGRE's, and its projection and backprojection in LION's layout through
-TIGRE's PyTorch bindings (``tigre.utilities.pytorch_bindings``): plain calls,
-or autograd functions whose gradients are each other.
+TIGRE's PyTorch bindings (``tigre.utilities.pytorch_bindings``): ``Ax`` and
+``Atb``, and ``to_autograd`` for their autograd functions.
 
 LION's geometry is TIGRE's: the same angles, positions and directions, so
 nothing is converted but the layout. An image is ``(z, y, x)`` in both; a
@@ -75,45 +75,55 @@ def _bindings():
     return import_tigre("tigre.utilities.pytorch_bindings", "CTProjectionOp")
 
 
-def _dimensions(op):
+def _arguments(op):
+    """TIGRE's arguments after the input: the geometry, the GPUs (None: all),
+    and the volume's and sinogram's dimensions."""
     geo = op._tigre_geo
     volume = [int(n) for n in geo.nVoxel]
     sinogram = [len(geo.angles)] + [int(n) for n in geo.nDetector]
-    return volume, sinogram
+    return geo, None, volume, sinogram
 
 
-def project(op, x: torch.Tensor, differentiable: bool = False) -> torch.Tensor:
+def _image(x: torch.Tensor) -> torch.Tensor:
+    return x.to(torch.float32).contiguous()
+
+
+def _tigre_sinogram(y: torch.Tensor) -> torch.Tensor:
+    """LION's ``(..., v, angles, u)`` as TIGRE's ``(..., angles, v, u)``."""
+    return y.to(torch.float32).transpose(-3, -2).contiguous()
+
+
+def Ax(op, x: torch.Tensor) -> torch.Tensor:
     """The projections, ``(..., v, angles, u)``, of the image(s) ``x``,
-    ``(..., z, y, x)``. ``differentiable``: through TIGRE's ``AXFunction``,
-    whose gradient is the matched backprojection; otherwise its forward alone
-    (no autograd graph, nor its bookkeeping)."""
-    volume, sinogram = _dimensions(op)
-    function = _bindings().AXFunction
-    run = function.apply if differentiable else function.forward
-    sino = run(
-        x.to(torch.float32).contiguous(),
-        op._tigre_geo,
-        None,
-        volume,
-        sinogram,
-        "matched",
-    )
-    return sino.transpose(-3, -2)  # (angles, v, u) -> (v, angles, u)
+    ``(..., z, y, x)``: TIGRE's ``Ax``, without autograd."""
+    sino = _bindings().AXFunction.forward(_image(x), *_arguments(op), "matched")
+    return sino.transpose(-3, -2)
 
 
-def backproject(
-    op,
-    y: torch.Tensor,
-    backprojection_type: str = "matched",
-    differentiable: bool = False,
-) -> torch.Tensor:
+def Atb(op, y: torch.Tensor, backprojection_type: str = "matched") -> torch.Tensor:
     """The backprojection, ``(..., z, y, x)``, of the projections ``y``,
-    ``(..., v, angles, u)``. ``backprojection_type``: TIGRE's weights,
-    "matched" (the operator's adjoint) or "FDK" (FDK's, and TIGRE's FBP's).
-    ``differentiable``: through TIGRE's ``ATBFunction``, whose gradient is the
-    projection; otherwise its forward alone."""
-    volume, sinogram = _dimensions(op)
-    function = _bindings().ATBFunction
-    run = function.apply if differentiable else function.forward
-    sino = y.to(torch.float32).transpose(-3, -2).contiguous()
-    return run(sino, op._tigre_geo, None, volume, sinogram, backprojection_type)
+    ``(..., v, angles, u)``: TIGRE's ``Atb``, without autograd.
+    ``backprojection_type``: TIGRE's weights, "matched" (the operator's
+    adjoint) or "FDK" (FDK's, and TIGRE's FBP's)."""
+    bindings = _bindings()
+    return bindings.ATBFunction.forward(
+        _tigre_sinogram(y), *_arguments(op), backprojection_type
+    )
+
+
+def to_autograd(op, backprojection_type: str = "matched"):
+    """``op``'s projection and backprojection as autograd functions, ``(A,
+    AT)``, as tomosipo's ``to_autograd``: TIGRE's ``AXFunction`` and
+    ``ATBFunction``, whose gradients are each other."""
+    bindings = _bindings()
+
+    def A(x):
+        sino = bindings.AXFunction.apply(_image(x), *_arguments(op), "matched")
+        return sino.transpose(-3, -2)
+
+    def AT(y):
+        return bindings.ATBFunction.apply(
+            _tigre_sinogram(y), *_arguments(op), backprojection_type
+        )
+
+    return A, AT

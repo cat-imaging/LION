@@ -21,6 +21,7 @@ from LION.operators.ct import (
     Geometry,
     _tigre,
     fdk,
+    nag_ls,
     sirt,
     tigre_algorithm,
     tv_min,
@@ -283,9 +284,9 @@ def _phantom(op):
 
 @pytest.mark.tomosipo
 @pytest.mark.parametrize("mode", ["fan", "parallel"])
-def test_sirt_and_tv_min_match_ts_algorithms(mode, monkeypatch):
-    """LION's SIRT and TV-min (torch, on the operator) are ts_algorithms' on
-    the same tomosipo operator."""
+def test_sirt_tv_min_and_nag_ls_match_ts_algorithms(mode, monkeypatch):
+    """LION's SIRT, TV-min and NAG-LS (torch, on the operator) are
+    ts_algorithms' on the same tomosipo operator."""
     import ts_algorithms
     import ts_algorithms.tv_min
 
@@ -296,6 +297,10 @@ def test_sirt_and_tv_min_match_ts_algorithms(mode, monkeypatch):
     ours = sirt(sino, op, 20, min_constraint=0, verbose=0)
     theirs = ts_algorithms.sirt(op._ts, sino, 20, min_constraint=0)
     torch.testing.assert_close(ours, theirs, rtol=1e-4, atol=1e-5)
+
+    ours = nag_ls(sino, op, 20, min_constraint=0, verbose=0)
+    theirs = ts_algorithms.nag_ls(op._ts, sino, 20, min_constraint=0)
+    assert torch.linalg.norm(ours - theirs) < 1e-4 * torch.linalg.norm(theirs)
 
     # TV-min divides the operator by its norm: LION's power_method; given the
     # same norm (ts_algorithms' own, operator_norm, is 1/sqrt(2) of it on
@@ -311,7 +316,7 @@ def test_sirt_and_tv_min_match_ts_algorithms(mode, monkeypatch):
 
 @pytest.mark.tigre
 @pytest.mark.parametrize("mode", ["fan", "parallel"])
-def test_sirt_and_tv_min_with_tigre(mode):
+def test_sirt_tv_min_and_nag_ls_with_tigre(mode):
     geometry = small_geometry(mode, n=64, n_angles=60, n_detectors=96)
     op = CTProjectionOp(geometry, backend="tigre")
     x = _phantom(op)
@@ -319,6 +324,7 @@ def test_sirt_and_tv_min_with_tigre(mode):
     for recon in (
         sirt(sino, op, 200, min_constraint=0, verbose=0),
         tv_min(sino, op, lam=1e-4, num_iterations=300, verbose=0),
+        nag_ls(sino, op, 100, min_constraint=0, verbose=0),
     ):
         assert recon.shape == x.shape and recon.device == x.device
         assert torch.linalg.norm(recon - x) < 0.2 * torch.linalg.norm(x)

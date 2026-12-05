@@ -66,7 +66,9 @@ def _fdk_sample(op, y: torch.Tensor, differentiable: bool) -> torch.Tensor:
     else:
         scale = 1 / (4 * du)
     y = _filter_projections(y, n_angles, scale).to(torch.float32)
-    return _tigre.backproject(op, y, "FDK", differentiable=differentiable)
+    if differentiable:
+        return _tigre.to_autograd(op, "FDK")[1](y)
+    return _tigre.Atb(op, y, "FDK")
 
 
 def _next_pow2_exponent(n: int) -> int:

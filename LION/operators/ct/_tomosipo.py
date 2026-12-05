@@ -52,7 +52,7 @@ def tomosipo_operator(geometry):
     return ts.operator(vg, pg)
 
 
-def autograd(op):
+def to_autograd(op):
     """tomosipo's ``to_autograd`` versions of ``op``'s projection and
     backprojection, on batches."""
     ts = import_tomosipo("tomosipo.torch_support", "CTProjectionOp.autograd")

@@ -16,7 +16,8 @@ from LION.operators.ct._batching import batched_reconstruction
 from LION.classical_algorithms.conjugate_gradient import conjugate_gradient
 from LION.classical_algorithms.spgl1_torch import spgl1_torch
 from LION.operators import CompositeOp, Wavelet2D
-from LION.operators.ct import sirt, tv_min
+from LION.operators.ct import nag_ls, sirt, tv_min
+from LION.operators.ct.nag_ls import ata_max_eigenvalue
 from LION.operators.ct.tv_min import grad_2d
 from LION.utils.math import power_method
 from LION.operators.pcm import PhotocurrentMapOp, Subsampler
@@ -95,6 +96,36 @@ def test_sirt_steps():
     )
     with pytest.raises(ValueError):
         sirt(torch.rand(0, 1, 1, 50), op, 2)
+
+
+def test_nag_ls_steps():
+    """Nesterov's accelerated gradient on ||A x - y||^2: x <- z - (2 / L)
+    A^T (A z - y), then momentum, with L = 2 max eig(A^T A); the eigenvalue
+    from above, by power iterations from ones."""
+    op, x, sino = small_system()
+    A = op.A
+    largest = float(torch.linalg.eigvalsh(A.T @ A).max())
+    estimate = ata_max_eigenvalue(op, num_iterations=200, stop_ratio=1.0001)
+    assert largest <= estimate * 1.0001 and estimate <= largest * 1.001
+
+    L, y = 2 * largest, sino[1].reshape(-1)
+    xk = z = torch.zeros(A.shape[1])
+    lam, next_lam = 0.0, 1.0
+    for _ in range(4):
+        x_prev, xk = xk, (z - (2 / L) * (A.T @ (A @ z - y))).clamp(min=0)
+        lam, next_lam = next_lam, (1 + (1 + 4 * next_lam**2) ** 0.5) / 2
+        gamma = (1 - lam) / next_lam
+        z = (1 - gamma) * xk + gamma * x_prev
+    recon = nag_ls(sino, op, 4, max_eigen=largest, min_constraint=0, verbose=0)
+    assert recon.shape == x.shape
+    torch.testing.assert_close(recon[1].reshape(-1), xk)
+
+    # many iterations reach the least-squares solution
+    recon = nag_ls(sino, op, 2000, verbose=0)
+    least_squares = torch.linalg.lstsq(A, sino[0].reshape(-1, 1)).solution
+    torch.testing.assert_close(
+        recon[0].reshape(-1, 1), least_squares, atol=1e-3, rtol=1e-3
+    )
 
 
 def test_tv_min_minimises_its_objective():

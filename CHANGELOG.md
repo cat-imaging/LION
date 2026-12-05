@@ -26,9 +26,12 @@ with 0.2.0 don't load.
   again. `Operator.backend` says which library computes an operator.
   `LION.operators.ct.tigre_algorithm` runs any of TIGRE's algorithms
   (`tigre.algorithms`) on LION's sinograms and geometry.
-- **SIRT and TV-min in torch, on the CT operator**: ts_algorithms' `sirt`
-  and `tv_min2d`, step for step, now for any backend, on the sinogram's
-  device. TV-min divides the operator by its norm from LION's
+- **SIRT, TV-min and NAG-LS in torch, on the CT operator**: ts_algorithms'
+  `sirt`, `tv_min2d` and `nag_ls` (new in LION: `LION.operators.ct.nag_ls`,
+  least squares by Nesterov's accelerated gradient, with
+  `ata_max_eigenvalue` for its step), step for step, now for any backend, on
+  the sinogram's device. NAG-LS starts from `x_init` when given (ts_algorithms'
+  ignored it). TV-min divides the operator by its norm from LION's
   `power_method`; ts_algorithms' `operator_norm` gave 1/sqrt(2) of it on fan
   beams (both backends' power iterations agree), so the same `lam` weighs
   TV differently there than with ts_algorithms.
@@ -108,7 +111,9 @@ with 0.2.0 don't load.
   FDK within 1e-4, and it is about 3 times faster (LPD's training step: 249
   to 137 ms on an RTX 4070). Models that use the adjoint (LPD, LG) train
   slightly differently. The 2DeteCT loader's own reconstructions
-  (`do_recon`) stay ts_algorithms', with tomosipo.
+  (`do_recon`) are LION's NAG-LS and FDK with the dataset's operator (they
+  were ts_algorithms', with tomosipo), on the dataset's device, with A^T A's
+  largest eigenvalue estimated once per dataset rather than per slice.
 - **The simulated fan-beam geometries' detector rows are as high as the
   image's slice magnified to the detector** (`Geometry.default_parameters`
   and its sparse presets: 1.07 mm, was 1 mm; `LIDC_IDRI.default_geometry`:

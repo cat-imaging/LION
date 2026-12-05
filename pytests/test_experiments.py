@@ -15,6 +15,7 @@ os.environ.setdefault("LION_DATA_PATH", tempfile.gettempdir())
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
+import torch  # noqa: E402
 
 import LION.experiments.ct_experiments as ct_experiments  # noqa: E402
 import LION.data_loaders.LIDC_IDRI as lidc  # noqa: E402
@@ -115,6 +116,51 @@ def test_detect_loader_adds_noise_with_the_slice_I0(tmp_path, monkeypatch):
     for k in range(3):
         data.__load_and_preprocess_sinogram__(k, "mode2")
     assert seen == [290, 100, 290]  # slice 1 of the sample is detector 2
+
+
+@pytest.mark.filterwarnings("ignore:You are not using any detector query")
+def test_detect_reconstructs_with_lion(tmp_path, monkeypatch):
+    """do_recon: LION's NAG-LS (100 iterations, non-negative; A^T A's largest
+    eigenvalue estimated once per dataset) or FDK (unclipped), with the
+    dataset's operator."""
+    import LION.data_loaders.deteCT as detect_module
+
+    data = fake_detect(tmp_path, "train")
+    calls = []
+    monkeypatch.setattr(data, "get_operator", lambda: "op")
+    monkeypatch.setattr(
+        detect_module,
+        "ata_max_eigenvalue",
+        lambda op, device: calls.append("eig") or 7.0,
+    )
+    monkeypatch.setattr(
+        detect_module,
+        "nag_ls",
+        lambda sino, op, n, max_eigen, min_constraint, verbose: calls.append(
+            ("nag_ls", op, n, max_eigen, min_constraint)
+        )
+        or sino,
+    )
+    monkeypatch.setattr(
+        detect_module,
+        "fdk",
+        lambda sino, op, clip: calls.append(("fdk", op, clip)) or sino,
+    )
+    sino = torch.zeros(1, 3, 4)
+    data.recon_algo = "nag_ls"
+    data._reconstruct(sino)
+    data._reconstruct(sino)
+    data.recon_algo = "fdk"
+    data._reconstruct(sino)
+    assert calls == [
+        "eig",
+        ("nag_ls", "op", 100, 7.0, 0),
+        ("nag_ls", "op", 100, 7.0, 0),
+        ("fdk", "op", False),
+    ]
+    data.recon_algo = "sirt"
+    with pytest.raises(ValueError, match="recon_algo"):
+        data._reconstruct(sino)
 
 
 @pytest.mark.filterwarnings("ignore:You are not using any detector query")

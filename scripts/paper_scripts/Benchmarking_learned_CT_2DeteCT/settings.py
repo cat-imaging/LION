@@ -9,7 +9,6 @@ shared by ``train.py``, ``train_denoisers.py``, ``train_regularisers.py`` and
 ``evaluate.py``, as the code that produced the paper's results (2024), which
 the paper's text doesn't always detail."""
 
-import copy
 import functools
 
 import torch
@@ -24,12 +23,10 @@ from LION.models.iterative_unrolled.LPD import LPD
 from LION.models.learned_regularizer.AR import AR
 from LION.models.learned_regularizer.TDV import TDV
 from LION.models.PnP.gradient_step_denoiser import GSD
-from LION.operators.ct import CTProjectionOp, fdk, tv_min
-from LION.operators.ct._batching import batched_reconstruction
+from LION.operators.ct import fdk, nag_ls, tv_min
 from LION.reconstructors.PnP import PnP
 from LION.utils.math import power_method
 from LION.utils.paths import results_path
-from LION.utils.tomosipo_import import import_tomosipo
 
 from learned_regularisers import ACR2024, GradientDescent2024
 
@@ -112,13 +109,8 @@ VALIDATION_EVERY = 10
 # The classical methods
 def agd(sinogram, op):
     """AGD: Nesterov's accelerated gradient descent on the least-squares
-    problem, 100 iterations (ts_algorithms' ``nag_ls``, with tomosipo's
-    operator of ``op``'s geometry)."""
-    nag_ls = import_tomosipo("ts_algorithms", "agd").nag_ls
-    tomosipo_op = CTProjectionOp(copy.deepcopy(op.geometry), backend="tomosipo")
-    return batched_reconstruction(
-        lambda op, y, i: nag_ls(op._ts, y, num_iterations=100), sinogram, tomosipo_op
-    )
+    problem, 100 iterations (LION's ``nag_ls``, ts_algorithms' in torch)."""
+    return nag_ls(sinogram, op, 100, verbose=0)
 
 
 # ChP: TV minimisation by Chambolle-Pock (ts_algorithms' ``tv_min2d``, as
