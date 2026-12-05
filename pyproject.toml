@@ -25,7 +25,7 @@ description = "Tomographic tools for AI-driven reconstruction"
 authors = [{ name = "Ander Biguri", email = "ander.biguri@gmail.com" }]
 keywords = ["CT", "AI"]
 readme = "README.md"
-requires-python = ">=3.10, <3.13"  # 3.10+: LION uses `X | Y` types at runtime and dataclass(kw_only=...). <3.13: numpy 1.x might be needed
+requires-python = ">=3.11, <3.13"  # 3.11+: TIGRE's oldest (and 3.10's end of life, Oct 2026). <3.13: numpy 1.x might be needed
 license = { file = "LICENSE.txt" }
 dynamic = ["version"]
 dependencies = [
@@ -39,6 +39,17 @@ dependencies = [
     "ts_algorithms @ git+https://github.com/ahendriksen/ts_algorithms.git",  # release v0.1.0 is missing `nag_ls` so we install the latest version directly from main branch.
     # Note: ts_algorithms doesn't specify any requirements in its setup.py so we need to make sure the dependencies are installed ourselves.
     # The main dependency is tomosipo which in turns depends on astra-toolbox.
+
+    # TIGRE, LION's default CT backend (LION/utils/tigre_import.py: TIGRE_VERSION).
+    # Not on PyPI (`pip install tigre` is another package): TIGRE's own prebuilt
+    # wheels, which bundle the CUDA runtime (no CUDA toolkit or compiler needed;
+    # an NVIDIA driver to run). Elsewhere (macOS, ARM) it isn't installed; it
+    # can be built from source with the CUDA toolkit:
+    # pip install "tigre @ git+https://github.com/CERN/TIGRE.git@v3.3.2"
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.11'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp311-cp311-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.11'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.12'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp312-cp312-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.12'",
 
     # The followings are currently set to prefer newer versions (make sure they don't conflict with the ones above)
     # Most libraries are installed by conda (env_base.yml), see #181. For a pip-only
@@ -132,6 +143,7 @@ filterwarnings = [
 markers = [
     "cuda : Tests only to be run when cuda device is available",  # Add argument `-m "not cuda"` to the `pytest` command line to skip tests with this marker
     "tomosipo : Tests that need tomosipo/astra; skipped automatically when tomosipo cannot be imported",
+    "tigre : Tests that need TIGRE with CUDA; skipped automatically when TIGRE cannot be imported or no CUDA device is available",
 ]
 
 # MyPy section

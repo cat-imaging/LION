@@ -524,9 +524,12 @@ class LIDC_IDRI(LIONDataset):
     def default_geometry(angles=None):
         """The fan-beam geometry of the pre-processed slices: 512x512 pixels of
         ``PIXEL_SPACING_MM`` (500 mm), source to centre 575 mm, source to
-        detector 1050 mm, as LION's default geometry, with a 1024 x 1 mm
-        detector: it covers a 504 mm circle, like the ~50 degree fan of a
-        clinical scanner. ``angles``: in radians (None: 360 over 360 degrees).
+        detector 1050 mm, as LION's default geometry, with a detector of 1024
+        1-mm pixels: it covers a 504 mm circle, like the ~50 degree fan of a
+        clinical scanner. Its row is as high as the slice
+        (``PIXEL_SPACING_MM``) magnified to the detector (1050/575), so it sees
+        exactly the slice. ``angles``: in radians (None: 360 over 360
+        degrees).
         """
         if angles is None:
             angles = np.linspace(0, 2 * np.pi, 360, endpoint=False)
@@ -534,7 +537,7 @@ class LIDC_IDRI(LIONDataset):
             image_shape=[1, 512, 512],
             image_size=[PIXEL_SPACING_MM, 500.0, 500.0],
             detector_shape=[1, 1024],
-            detector_size=[1, 1024],
+            detector_size=[PIXEL_SPACING_MM * 1050 / 575, 1024],
             dso=575,
             dsd=1050,
             mode="fan",

@@ -4,11 +4,12 @@
 #
 # Author  : Ander Biguri
 # =============================================================================
-"""Import tomosipo / ts_algorithms only where CT functionality needs them.
+"""Import tomosipo / ts_algorithms only where they are used: the tomosipo CT
+backend (``backend="tomosipo"``) and the 2DeteCT loader's own reconstructions.
 
-LION's non-CT parts (operators, models, FISTA, PnP, ...) work without tomosipo
-and astra. CT functions import them through `import_tomosipo`, so that a missing
-installation gives a clear error at the point of use.
+LION's default CT backend is TIGRE; everything else works without tomosipo
+and astra. Code that needs them imports them through `import_tomosipo`, so
+that a missing installation gives a clear error at the point of use.
 """
 
 import importlib
@@ -26,8 +27,8 @@ def import_tomosipo(
         return importlib.import_module(module)
     except (ImportError, OSError) as error:  # astra can fail to load its libraries
         raise ImportError(
-            f"{feature} needs `{module}`, part of the CT backend (tomosipo, "
-            "ts_algorithms and astra-toolbox), which is not available: "
+            f"{feature} needs `{module}`, part of the tomosipo CT backend "
+            "(tomosipo, ts_algorithms and astra-toolbox), which is not available: "
             f"{error}. Install the conda environment (env_base.yml) as described "
-            "in LION's README, or use LION's non-CT operators and algorithms."
+            "in LION's README, or use the TIGRE backend (LION's default)."
         ) from error

@@ -295,9 +295,9 @@ Checking your change
 --------------------
 
 - **Tests:** ``pytest pytests/ -n auto`` (CPU; CI runs these). Tests that need
-  tomosipo or a GPU are marked and skipped elsewhere: run them on a GPU
-  machine when you touch CT code. For CT logic without tomosipo, use the
-  matrix operators in ``pytests/helpers.py``.
+  a GPU (TIGRE, tomosipo) are marked and skipped elsewhere: run them on a GPU
+  machine when you touch CT code. For CT logic without a GPU, use the matrix
+  operators in ``pytests/helpers.py``.
 - **Format:** ``pre-commit run --files <files>`` (Black). New Python files
   start with the licence header (``pytests/test_licence_headers.py``).
 - **The site:** ``sphinx-build -W -b html docs docs/_build/html`` (CI fails

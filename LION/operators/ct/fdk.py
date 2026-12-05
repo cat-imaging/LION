@@ -9,10 +9,10 @@ from __future__ import annotations
 import numpy as np
 import torch
 
+from LION.operators.ct import _tigre
 from LION.operators.ct._batching import batched_reconstruction
 from LION.operators.ct.ct_geometry import Geometry
 from LION.operators.Operator import Operator
-from LION.utils.tomosipo_import import import_tomosipo
 
 
 def fdk(
@@ -28,8 +28,13 @@ def fdk(
     ``op``: the CT operator, or a Geometry to build it from. ``clip``: set
     negative values to zero. ``differentiable``: the reconstruction supports
     autograd with respect to ``sino`` (the backprojection goes through
-    tomosipo's autograd wrapper), e.g. for FDK inside a network trained end to
-    end; slightly slower and uses more memory."""
+    the backend's autograd function), e.g. for FDK inside a network trained end
+    to end; slightly slower and uses more memory.
+
+    TIGRE's FDK/FBP (``tigre.algorithms.fdk``/``fbp``, without Parker weights),
+    in torch: cosine weights (fan beam), TIGRE's Ram-Lak filter, then TIGRE's
+    backprojection with FDK's weights. With the tomosipo backend,
+    ts_algorithms' ``fdk``/``fbp``."""
 
     def recon_fn(op, sino_i, i):
         sub_recon = _fdk_sample(op, sino_i, differentiable)
@@ -37,36 +42,63 @@ def fdk(
             sub_recon = torch.clip(sub_recon, min=0)
         return sub_recon
 
-    # ts_algorithms works on one sample at a time
     return batched_reconstruction(recon_fn, sino, op)
 
 
-def _is_cone_beam(op) -> bool:
-    geometry = import_tomosipo("tomosipo.geometry", "fdk")
-    return isinstance(
-        op.astra_compat_pg, (geometry.ConeGeometry, geometry.ConeVectorGeometry)
-    )
-
-
 def _fdk_sample(op, y: torch.Tensor, differentiable: bool) -> torch.Tensor:
-    """FDK (cone beam) or FBP (parallel beam) of one (C, angles, detectors) sinogram."""
-    ts_algorithms = import_tomosipo("ts_algorithms", "fdk")
-    cone = _is_cone_beam(op)
-    if not differentiable:
-        return ts_algorithms.fdk(op, y) if cone else ts_algorithms.fbp(op, y)
+    """FDK (fan beam) or FBP (parallel beam) of one ``(v, angles, u)``
+    sinogram, on its device."""
+    if op.backend == "tomosipo":
+        from LION.operators.ct import _tomosipo
 
-    # Same steps as ts_algorithms.fdk / fbp, with an autograd-aware backprojection.
-    # Weighting and filtering are torch operations; they are called with
-    # overwrite_y=False so that no tensor in the autograd graph is overwritten.
-    if cone:
-        # the ts_algorithms.fdk submodule (the package exports a function of that name)
-        fdk_module = import_tomosipo("ts_algorithms.fdk", "fdk")
-        y = fdk_module.fdk_weigh_projections(op, y, overwrite_y=False)
-    y = import_tomosipo("ts_algorithms.fbp", "fdk").filter_sino(y, overwrite_y=False)
-    to_autograd = import_tomosipo("tomosipo.torch_support", "fdk").to_autograd
-    rec = to_autograd(op.T)(y)
-    # scaling from ts_algorithms.fbp, so that fdk(A(x)) ~ x
-    vg, pg = op.astra_compat_vg, op.astra_compat_pg
-    pixel_height = pg.det_size[0] / pg.det_shape[0]
-    voxel_volume = np.prod(np.array(vg.size) / np.array(vg.shape))
-    return rec * ((np.pi / pg.num_angles) * pixel_height / voxel_volume)
+        return _tomosipo.fdk_sample(op, y, differentiable)
+
+    geometry = op.geometry
+    n_v, n_angles, n_u = y.shape
+    dv, du = np.asarray(geometry.pixel_size, dtype=float)
+    if geometry.mode == "fan":
+        dsd, dso = float(geometry.dsd), float(geometry.dso)
+        u = (torch.arange(n_u, device=y.device) - n_u / 2 + 0.5) * du
+        v = (torch.arange(n_v, device=y.device) - n_v / 2 + 0.5) * dv
+        weight = dsd / torch.sqrt(dsd**2 + v[:, None] ** 2 + u[None, :] ** 2)
+        y = y * weight[:, None, :].to(y.dtype)
+        scale = (dsd / dso) / (4 * du)
+    else:
+        scale = 1 / (4 * du)
+    y = _filter_projections(y, n_angles, scale).to(torch.float32)
+    if differentiable:
+        return _tigre.to_autograd(op, "FDK")[1](y)
+    return _tigre.Atb(op, y, "FDK")
+
+
+def _next_pow2_exponent(n: int) -> int:
+    i = 1
+    while 2**i <= n:
+        i += 1
+    return i
+
+
+def _ramp_filter(n_detectors: int) -> np.ndarray:
+    """TIGRE's Ram-Lak filter in Fourier space (``tigre.utilities.filtering``),
+    for rows of ``n_detectors`` padded to its length."""
+    length = max(64, 2 ** _next_pow2_exponent(2 * n_detectors))
+    nn = np.arange(-length / 2, length / 2)
+    kernel = np.zeros(nn.shape, dtype=np.float32)
+    kernel[int(length / 2)] = 1 / 4
+    odd = nn % 2 == 1
+    kernel[odd] = -1 / (np.pi * nn[odd]) ** 2
+    filt = (np.abs(np.fft.fft(kernel)) * 2)[: length // 2 + 1]
+    filt = np.hstack((filt, filt[1:-1][::-1]))
+    return filt.astype(np.float32)
+
+
+def _filter_projections(y: torch.Tensor, n_angles: int, scale: float) -> torch.Tensor:
+    """The rows of ``y`` (detector columns last) filtered with TIGRE's
+    Ram-Lak filter (zero-padded), times ``scale * (2 pi / n_angles)``."""
+    n_u = y.shape[-1]
+    filt = torch.from_numpy(_ramp_filter(n_u)).to(y.device)
+    length = filt.shape[0]
+    padding = (length - n_u) // 2
+    padded = torch.nn.functional.pad(y, (padding, length - n_u - padding))
+    filtered = torch.fft.ifft(torch.fft.fft(padded, dim=-1) * filt, dim=-1).real
+    return filtered[..., padding : padding + n_u] * (scale * 2 * np.pi / n_angles)

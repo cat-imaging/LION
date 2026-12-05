@@ -21,7 +21,7 @@ final model. Any other supervised model is one line away: e.g.
 ``FBPConvNetImage``, ``cFBPConvNet``, ``DeepFBPNetwork`` or LPD (see
 02_learned_primal_dual.py).
 
-Needs: a GPU (the CT operators use tomosipo/ASTRA), the processed LIDC-IDRI
+Needs: a GPU (the CT operators use TIGRE), the processed LIDC-IDRI
 data in ``LION_DATA_PATH``, and ``LION_RESULTS_PATH`` set (where results go).
 """
 

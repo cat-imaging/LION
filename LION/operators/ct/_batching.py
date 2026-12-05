@@ -4,7 +4,8 @@
 #
 # Author  : Ander Biguri
 # =============================================================================
-"""Apply single-sample tomosipo/ts_algorithms reconstructions to batches."""
+"""Apply single-sample reconstructions (FDK, SIRT, TV-min) to batches, and
+their callbacks."""
 
 from __future__ import annotations
 
@@ -73,3 +74,10 @@ def per_sample(value: torch.Tensor | None, op: Operator, i: int):
     if isinstance(value, torch.Tensor) and value.dim() == len(op.domain_shape) + 1:
         return value[i]
     return value
+
+
+def call_callbacks(callbacks, x: torch.Tensor, iteration: int) -> bool:
+    """Call every ``callback(x, iteration)``; True if one of them returned True
+    (the iterations stop)."""
+    stops = [bool(callback(x, iteration)) for callback in callbacks]
+    return any(stops)

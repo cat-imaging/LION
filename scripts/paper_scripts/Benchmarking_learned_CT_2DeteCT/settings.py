@@ -23,12 +23,10 @@ from LION.models.iterative_unrolled.LPD import LPD
 from LION.models.learned_regularizer.AR import AR
 from LION.models.learned_regularizer.TDV import TDV
 from LION.models.PnP.gradient_step_denoiser import GSD
-from LION.operators.ct import fdk, tv_min
-from LION.operators.ct._batching import batched_reconstruction
+from LION.operators.ct import fdk, nag_ls, tv_min
 from LION.reconstructors.PnP import PnP
 from LION.utils.math import power_method
 from LION.utils.paths import results_path
-from LION.utils.tomosipo_import import import_tomosipo
 
 from learned_regularisers import ACR2024, GradientDescent2024
 
@@ -111,15 +109,13 @@ VALIDATION_EVERY = 10
 # The classical methods
 def agd(sinogram, op):
     """AGD: Nesterov's accelerated gradient descent on the least-squares
-    problem, 100 iterations (ts_algorithms' ``nag_ls``)."""
-    nag_ls = import_tomosipo("ts_algorithms", "agd").nag_ls
-    return batched_reconstruction(
-        lambda op, y, i: nag_ls(op, y, num_iterations=100), sinogram, op
-    )
+    problem, 100 iterations (LION's ``nag_ls``, ts_algorithms' in torch)."""
+    return nag_ls(sinogram, op, 100, verbose=0)
 
 
-# ChP: TV minimisation by Chambolle-Pock (ts_algorithms' ``tv_min2d``, 500
-# iterations), with the regularisation weight chosen for each problem
+# ChP: TV minimisation by Chambolle-Pock (ts_algorithms' ``tv_min2d``, as
+# LION's ``tv_min``; 500 iterations), with the regularisation weight chosen for
+# each problem
 TV_WEIGHTS = {
     "full": 1e-10,
     "limited_120": 1e-8,
@@ -151,7 +147,8 @@ def classical_methods(experiment_name, chp_weights=False):
     problem; with ``chp_weights``, also ChP with each of chp.py's weights
     ("ChP (chp.py 1)", ...)."""
     methods = {
-        # ts_algorithms' FDK, without setting negative values to zero
+        # FDK (ts_algorithms' with tomosipo, TIGRE's with TIGRE), without
+        # setting negative values to zero
         "FBP": functools.partial(fdk, clip=False),
         "AGD": agd,
         "ChP": functools.partial(tv_min, lam=TV_WEIGHTS[experiment_name], verbose=0),
