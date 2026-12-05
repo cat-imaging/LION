@@ -43,7 +43,7 @@ class Operator(torch.nn.Module, ABC):
     where it computes (None: unset; ``to_device`` moves it).
 
     ``backend``: the library that computes the operator, for kinds that have
-    several (CT: "tomosipo" or "tigre"); None for the others."""
+    several (CT: "tigre", the default, or "tomosipo"); None for the others."""
 
     #: The library that computes the operator (None: only one way, e.g. torch).
     backend: str | None = None
@@ -80,9 +80,10 @@ class Operator(torch.nn.Module, ABC):
         An operator that can be differentiated defines it; the base class
         raises, so one that can't isn't used there by mistake.
 
-        - An operator torch can't differentiate (e.g. CT's, a tomosipo/astra
-          call) wraps itself, as ``CTProjectionOp`` does with tomosipo's
-          ``to_autograd``.
+        - An operator torch can't differentiate (e.g. CT's, a call to TIGRE or
+          tomosipo/astra) wraps itself in autograd functions: ``CTProjectionOp``
+          returns TIGRE's (``AXFunction``, ``ATBFunction``), or tomosipo's
+          ``to_autograd`` wrappers with that backend.
         - An operator made only of torch operations (no numpy, no external
           library) is differentiated by torch as it is. If you know yours is,
           say so::
@@ -95,7 +96,8 @@ class Operator(torch.nn.Module, ABC):
             "gradients go through the operator. If torch differentiates it as it "
             "is (only torch operations), define autograd() returning "
             "(self, self.adjoint); otherwise return its forward and adjoint as "
-            "torch autograd functions (as tomosipo's to_autograd does for CT)"
+            "torch autograd functions (as CTProjectionOp does with TIGRE's or "
+            "tomosipo's)"
         )
 
     def default_reconstruction_fn(self):
