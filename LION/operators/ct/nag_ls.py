@@ -46,10 +46,8 @@ def nag_ls(
 
     It is ts_algorithms' ``nag_ls``, in torch on the operator, so it works with
     any backend, on the sinogram's device; its default step comes from LION's
-    ``power_method`` (ts_algorithms' from an upper bound of the largest
-    eigenvalue of the backend's backprojection after its projection, which,
-    as the backprojection isn't the exact adjoint, differs: by 6% on
-    2DeteCT).
+    ``power_method`` (ts_algorithms' from an upper bound of the same
+    eigenvalue, 0.3% above it).
 
     ``op``: the CT operator, or a Geometry to build it from. ``max_eigen``:
     the largest eigenvalue of A^T A, which sets the step size: if None,

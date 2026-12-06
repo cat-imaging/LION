@@ -299,7 +299,7 @@ def test_sirt_tv_min_and_nag_ls_match_ts_algorithms(mode, monkeypatch):
     torch.testing.assert_close(ours, theirs, rtol=1e-4, atol=1e-5)
 
     # at the same step: LION's default comes from power_method, ts_algorithms'
-    # from an upper bound of its A^T A's largest eigenvalue
+    # from an upper bound of the same eigenvalue (0.3% above it)
     max_eigen = float(power_method(op, device="cuda")) ** 2
     ours = nag_ls(sino, op, 20, max_eigen=max_eigen, min_constraint=0, verbose=0)
     theirs = ts_algorithms.nag_ls(
@@ -308,9 +308,8 @@ def test_sirt_tv_min_and_nag_ls_match_ts_algorithms(mode, monkeypatch):
     assert torch.linalg.norm(ours - theirs) < 1e-4 * torch.linalg.norm(theirs)
 
     # TV-min divides the operator by its norm: LION's power_method; given the
-    # same norm (ts_algorithms' own, operator_norm, is 1/sqrt(2) of it on
-    # this fan beam, against TIGRE's too), the iterations are the same, up to
-    # float32 rounding
+    # same norm (ts_algorithms' operator_norm estimates it from a random start,
+    # in 10 iterations), the iterations are the same, up to float32 rounding
     norm = float(power_method(op, device="cuda"))
     monkeypatch.setattr(ts_algorithms.tv_min, "operator_norm", lambda A: norm)
     L = 2.0

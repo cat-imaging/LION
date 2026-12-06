@@ -29,14 +29,10 @@ with 0.2.0 don't load.
 - **SIRT, TV-min and NAG-LS in torch, on the CT operator**: ts_algorithms'
   `sirt`, `tv_min2d` and `nag_ls` (new in LION: `LION.operators.ct.nag_ls`,
   least squares by Nesterov's accelerated gradient), step for step, now for
-  any backend, on the sinogram's device. NAG-LS starts from `x_init` when
-  given (ts_algorithms' ignored it). TV-min divides the operator by its norm,
-  and NAG-LS takes its step from its square, both from LION's `power_method`
-  (as FISTA): ts_algorithms' `operator_norm` gave 1/sqrt(2) of it on fan beams
-  (both backends' power iterations agree), so the same `lam` weighs TV
-  differently there than with ts_algorithms; its `ATA_max_eigenvalue`, an
-  upper bound on the backprojection after the projection, gave NAG-LS steps
-  6% smaller on 2DeteCT (the backprojection isn't the exact adjoint).
+  any backend, on the sinogram's device. TV-min divides the operator by
+  `power_method`'s norm, and NAG-LS takes its step from its square (as
+  FISTA): within 0.3% of ts_algorithms' estimates. NAG-LS starts from
+  `x_init` when given (ts_algorithms' ignored it).
 - **LION needs Python 3.11 or later** (TIGRE's oldest; 3.10 reached its end
   of life in October 2026).
 - **LION's CT geometry follows TIGRE's conventions**, whatever the backend:
@@ -107,6 +103,15 @@ with 0.2.0 don't load.
 
 ### Changed
 
+- **`power_method` estimates the norm gradient methods see**: the square root
+  of the largest eigenvalue of `op.adjoint` after `op` (it returned
+  `||op.adjoint(u)||`, which is that only with an exact adjoint), and stops
+  once its estimate changes by less than `tol` (10-11 iterations on CT). With
+  an exact adjoint nothing changes; with CT's backprojections, the step sizes
+  and scales from it (FISTA, NAG-LS, LG, LPD, PnP, TV-min, `DebiasOp`) change:
+  LIDC-IDRI's preset -6% (TIGRE) or -5% (tomosipo), `Geometry.default_parameters`
+  -2%, 2DeteCT +3%. Its square now matches ts_algorithms' eigenvalue
+  estimates to 0.3%.
 - **CT operators are TIGRE's unless a geometry says otherwise** (they were
   tomosipo's). On LION's geometries, TIGRE's projections are within 0.1% of
   tomosipo's, its backprojections within 1.5-1.7% (2DeteCT: 0.3%) and its
@@ -114,10 +119,8 @@ with 0.2.0 don't load.
   to 137 ms on an RTX 4070). Models that use the adjoint (LPD, LG) train
   slightly differently. The 2DeteCT loader's own reconstructions
   (`do_recon`) are LION's NAG-LS and FDK with the dataset's operator (they
-  were ts_algorithms', with tomosipo), on the dataset's device. NAG-LS takes
-  the step the dataset's reconstructions were made with (ts_algorithms'
-  eigenvalue estimate, once per dataset rather than per slice): with TIGRE
-  they are 0.6-0.7 dB nearer the dataset's than tomosipo's were.
+  were ts_algorithms', with tomosipo), on the dataset's device, NAG-LS's step
+  computed once per dataset rather than per slice.
 - **The simulated fan-beam geometries' detector rows are as high as the
   image's slice magnified to the detector** (`Geometry.default_parameters`
   and its sparse presets: 1.07 mm, was 1 mm; `LIDC_IDRI.default_geometry`:
