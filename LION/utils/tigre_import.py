@@ -51,9 +51,9 @@ def import_tigre(
 
 
 _INSTALL = (
-    f"LION installs TIGRE {TIGRE_VERSION} on Linux (x86-64, ARM64) and Windows x86-64 (its "
-    "prebuilt wheels, which need an NVIDIA driver). Elsewhere, build it (it "
-    "needs the CUDA toolkit): pip install "
+    f"LION installs TIGRE {TIGRE_VERSION} on Linux (x86-64, ARM64) and Windows "
+    "x86-64 (its prebuilt wheels, which need an NVIDIA driver). Elsewhere, "
+    "build it (it needs the CUDA toolkit): pip install "
     f'"tigre @ git+https://github.com/CERN/TIGRE.git@v{TIGRE_VERSION}" '
     "(TIGRE isn't on PyPI: `pip install tigre` installs another package). Or "
     'use the tomosipo backend: CTProjectionOp(geometry, backend="tomosipo").'
