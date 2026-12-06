@@ -25,7 +25,7 @@ description = "Tomographic tools for AI-driven reconstruction"
 authors = [{ name = "Ander Biguri", email = "ander.biguri@gmail.com" }]
 keywords = ["CT", "AI"]
 readme = "README.md"
-requires-python = ">=3.11, <3.13"  # 3.11+: TIGRE's oldest (and 3.10's end of life, Oct 2026). <3.13: numpy 1.x might be needed
+requires-python = ">=3.11, <3.15"  # 3.11-3.14: the Pythons TIGRE has wheels for (3.10's end of life was Oct 2026); tested on CPU with 3.13 and 3.14 (numpy 2.4)
 license = { file = "LICENSE.txt" }
 dynamic = ["version"]
 dependencies = [
@@ -50,6 +50,10 @@ dependencies = [
     "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp311-cp311-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.11'",
     "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.12'",
     "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp312-cp312-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.12'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp313-cp313-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.13'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp313-cp313-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.13'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp314-cp314-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.14'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp314-cp314-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.14'",
 
     # The followings are currently set to prefer newer versions (make sure they don't conflict with the ones above)
     # Most libraries are installed by conda (env_base.yml), see #181. For a pip-only

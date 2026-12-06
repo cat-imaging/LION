@@ -33,8 +33,9 @@ with 0.2.0 don't load.
   `power_method`'s norm, and NAG-LS takes its step from its square (as
   FISTA): within 0.3% of ts_algorithms' estimates. NAG-LS starts from
   `x_init` when given (ts_algorithms' ignored it).
-- **LION needs Python 3.11 or later** (TIGRE's oldest; 3.10 reached its end
-  of life in October 2026).
+- **LION runs on Python 3.11 to 3.14** (it needed 3.10 to 3.12): TIGRE's
+  wheels cover 3.11-3.14 (3.10 reached its end of life in October 2026);
+  nothing needs numpy 1.x any more (tomosipo 0.7 supports numpy 2).
 - **LION's CT geometry follows TIGRE's conventions**, whatever the backend:
   at angle 0 the source is on +x (it was tomosipo's -y), counter-clockwise;
   tomosipo's operator gets the angles + pi/2. The same angles now describe
