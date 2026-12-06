@@ -16,8 +16,8 @@ with 0.2.0 don't load.
 
 ### Added
 
-- **TIGRE is LION's CT backend** (3.3.2 or later, installed with LION from
-  its prebuilt wheels on Linux and Windows x86-64): projection,
+- **TIGRE is LION's CT backend** (3.3.2 or later; LION installs 3.3.3 from
+  TIGRE's prebuilt wheels on Linux x86-64 and ARM64, and Windows x86-64): projection,
   backprojection, autograd (TIGRE's PyTorch bindings) and FDK, on the
   tensors' GPU. tomosipo is the other backend, chosen per geometry
   (`geometry.backend = "tomosipo"`) or operator

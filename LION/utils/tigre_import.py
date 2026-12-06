@@ -19,11 +19,12 @@ import importlib
 import importlib.metadata
 from types import ModuleType
 
-#: The TIGRE release LION installs and is tested with,
-#: and the oldest it works with: its ``Ax``/``Atb`` keep PyTorch CUDA tensors
-#: on their GPU (from 3.3.0), and its parallel-beam matched backprojection is
-#: scaled like the cone-beam one (from 3.3.2).
-TIGRE_VERSION = "3.3.2"
+#: The TIGRE release LION installs and is tested with.
+TIGRE_VERSION = "3.3.3"
+#: The oldest TIGRE LION works with: its ``Ax``/``Atb`` keep PyTorch CUDA
+#: tensors on their GPU (from 3.3.0), and its parallel-beam matched
+#: backprojection is scaled like the cone-beam one (from 3.3.2).
+TIGRE_OLDEST = "3.3.2"
 
 
 def import_tigre(
@@ -31,7 +32,7 @@ def import_tigre(
 ) -> ModuleType:
     """The module ``module`` (``tigre`` or one of its submodules), imported, or
     an ImportError that says what is missing (or too old: before
-    ``TIGRE_VERSION``) and how to install it. ``feature``: what needs it, for
+    ``TIGRE_OLDEST``) and how to install it. ``feature``: what needs it, for
     the message (e.g. "CTProjectionOp")."""
     try:
         imported = importlib.import_module(module)
@@ -41,16 +42,16 @@ def import_tigre(
             f"not available: {error}. {_INSTALL}"
         ) from error
     installed = _installed_version()
-    if installed is not None and _as_tuple(installed) < _as_tuple(TIGRE_VERSION):
+    if installed is not None and _as_tuple(installed) < _as_tuple(TIGRE_OLDEST):
         raise ImportError(
-            f"{feature} needs TIGRE {TIGRE_VERSION} or later; {installed} is "
+            f"{feature} needs TIGRE {TIGRE_OLDEST} or later; {installed} is "
             f"installed. {_INSTALL}"
         )
     return imported
 
 
 _INSTALL = (
-    f"LION installs TIGRE {TIGRE_VERSION} on Linux and Windows x86-64 (its "
+    f"LION installs TIGRE {TIGRE_VERSION} on Linux (x86-64, ARM64) and Windows x86-64 (its "
     "prebuilt wheels, which need an NVIDIA driver). Elsewhere, build it (it "
     "needs the CUDA toolkit): pip install "
     f'"tigre @ git+https://github.com/CERN/TIGRE.git@v{TIGRE_VERSION}" '

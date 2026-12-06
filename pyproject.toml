@@ -42,18 +42,24 @@ dependencies = [
 
     # TIGRE, LION's default CT backend (LION/utils/tigre_import.py: TIGRE_VERSION).
     # Not on PyPI (`pip install tigre` is another package): TIGRE's own prebuilt
-    # wheels, which bundle the CUDA runtime (no CUDA toolkit or compiler needed;
-    # an NVIDIA driver to run). Elsewhere (macOS, ARM) it isn't installed; it
-    # can be built from source with the CUDA toolkit:
-    # pip install "tigre @ git+https://github.com/CERN/TIGRE.git@v3.3.2"
-    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.11'",
-    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp311-cp311-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.11'",
-    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.12'",
-    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp312-cp312-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.12'",
-    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp313-cp313-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.13'",
-    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp313-cp313-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.13'",
-    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp314-cp314-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.14'",
-    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.2/tigre-3.3.2-cp314-cp314-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.14'",
+    # wheels from its GitHub releases, which bundle the CUDA runtime (no CUDA
+    # toolkit or compiler needed; an NVIDIA driver to run), for Linux x86-64 and
+    # ARM64 (Grace Hopper/Blackwell, not Jetson) and Windows x86-64. TIGRE also
+    # has Python 3.15 wheels; LION's numpy<2.5 and torchvision don't yet.
+    # Elsewhere (macOS) it isn't installed; it can be built from source with the
+    # CUDA toolkit: pip install "tigre @ git+https://github.com/CERN/TIGRE.git@v3.3.3"
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.11'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp311-cp311-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64' and python_version == '3.11'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp311-cp311-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.11'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.12'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64' and python_version == '3.12'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp312-cp312-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.12'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp313-cp313-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.13'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp313-cp313-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64' and python_version == '3.13'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp313-cp313-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.13'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp314-cp314-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.14'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp314-cp314-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64' and python_version == '3.14'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp314-cp314-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.14'",
 
     # Also in env_base.yml, so conda installs it rather than pip:
     "numpy>=2,<2.5",  # numpy 2 (TIGRE's wheels are built with it); 2.5 and above break spgl1 0.0.3 (currently latest version)

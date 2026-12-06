@@ -44,10 +44,10 @@ Everything compiled, torch included, comes from conda (`env_base.yml`), so all o
 - **CUDA version**: set by `cuda-version` in `env_base.yml` (12.9). Any CUDA 12 driver runs it (`nvidia-smi` shows the driver's CUDA version).
 - **No GPU on the machine where you create the environment** (e.g. a login node): conda cannot see a CUDA driver and refuses `pytorch-gpu`. Tell it which CUDA to assume: `CONDA_OVERRIDE_CUDA=12.9 conda env create --file=env_base.yml --name=lion`.
 
-**CT backends.** LION computes CT projections with [TIGRE](https://github.com/CERN/TIGRE) (3.3.2), which `pip install .` installs on Linux and Windows x86-64 from TIGRE's prebuilt wheels: they include the CUDA runtime, so an NVIDIA driver is all they need. Elsewhere, build TIGRE from source with the CUDA toolkit (`nvcc`); it isn't on PyPI (`pip install tigre` installs another package):
+**CT backends.** LION computes CT projections with [TIGRE](https://github.com/CERN/TIGRE) (3.3.3), which `pip install .` installs on Linux (x86-64, and ARM64 such as Grace Hopper) and Windows x86-64 from TIGRE's prebuilt wheels: they include the CUDA runtime, so an NVIDIA driver is all they need. Elsewhere, build TIGRE from source with the CUDA toolkit (`nvcc`); it isn't on PyPI (`pip install tigre` installs another package):
 
 ```bash
-pip install "tigre @ git+https://github.com/CERN/TIGRE.git@v3.3.2"
+pip install "tigre @ git+https://github.com/CERN/TIGRE.git@v3.3.3"
 ```
 
 tomosipo (with ASTRA) is the other backend, chosen per geometry or operator:
