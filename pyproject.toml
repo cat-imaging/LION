@@ -60,6 +60,7 @@ dependencies = [
     # install use the `standalone` extra below: pip install ".[standalone]"
     # Libraries that depend on torch are installed here, by pip, after torch (README):
     # from conda they would bring a second, CPU-only pytorch (and MKL) into the env.
+    "numpy>=2,<2.5",  # numpy 2 (TIGRE's wheels are built with it); 2.5 and above break spgl1 0.0.3 (currently latest version)
     "mrpro",  # MRI backend, imported on use (LION/utils/mrpro_import.py)
     "pylidc",  # LION/data_loaders/LIDC_IDRI/pre_process_lidc_idri.py
     "spyrit",  # Fast Walsh-Hadamard Transform, imported on use (LION/utils/spyrit_import.py)
@@ -85,7 +86,6 @@ Changelog = "https://github.com/cat-imaging/LION/blob/main/CHANGELOG.md"
 standalone = [
     "imageio",  # LION/data_loaders/2deteCT
     "matplotlib",  # LION/evaluation/figures.py
-    "numpy<2.5",  # numpy 2.5 (and above) breaks spgl1 0.0.3 (currently latest version)
     "pandas",  # LION/data_loaders/deteCT.py
     "PyWavelets",  # Wavelet transforms for Numpy, LION/operators/Wavelet2D.py
     "scikit-image",  # LION/metrics

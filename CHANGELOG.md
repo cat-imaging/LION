@@ -35,7 +35,8 @@ with 0.2.0 don't load.
   `x_init` when given (ts_algorithms' ignored it).
 - **LION runs on Python 3.11 to 3.14** (it needed 3.10 to 3.12): TIGRE's
   wheels cover 3.11-3.14 (3.10 reached its end of life in October 2026);
-  nothing needs numpy 1.x any more (tomosipo 0.7 supports numpy 2).
+  LION installs numpy 2 (`numpy>=2,<2.5`, now a core dependency: LION
+  imports it); nothing needs numpy 1.x any more (tomosipo 0.7 supports it).
 - **LION's CT geometry follows TIGRE's conventions**, whatever the backend:
   at angle 0 the source is on +x (it was tomosipo's -y), counter-clockwise;
   tomosipo's operator gets the angles + pi/2. The same angles now describe
