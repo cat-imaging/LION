@@ -16,7 +16,6 @@ import LION.operators.ct.ct_geometry as ctgeo
 from LION.operators.ct.ct_geometry import Geometry
 from LION.operators.ct.fdk import fdk
 from LION.operators.ct.nag_ls import nag_ls
-from LION.utils.math import power_method
 from LION.utils.rng import seeded
 from LION.utils.device import default_device
 from LION.data_loaders.LIONDataset import LIONDataset
@@ -28,6 +27,28 @@ from LION.utils.citation import citation
 # variance, fitted per slice). Detector 2 gets about a third of the photons
 # of detector 1 (its mode2 too: ~4,400 vs ~14,600 effective photons).
 MODE1_I0_PER_DETECTOR = {1: 290, 2: 100}
+
+
+@torch.no_grad()
+def _ata_max_eigenvalue(op, device, num_iterations=50, stop_ratio=1.01) -> float:
+    """The largest eigenvalue of the operator's backprojection after its
+    projection, from above, as ts_algorithms' ``ATA_max_eigenvalue`` (power
+    iterations from ones, with the lowest and highest ratios between
+    iterates as bounds; stops once they are within ``stop_ratio``), so that
+    ``do_recon``'s NAG-LS takes the step the dataset's own reconstructions
+    were made with. ``power_method(op) ** 2``, LION's default, is 6% lower
+    on 2DeteCT, as the backprojection isn't the exact adjoint."""
+    x = torch.ones(op.domain_shape, device=device)
+    upper = float("nan")
+    for _ in range(num_iterations):
+        x_next = op.adjoint(op(x))
+        ratio = x_next / x
+        lower = torch.min(torch.nan_to_num(ratio, nan=float("inf")))
+        upper = torch.max(torch.nan_to_num(ratio, nan=float("-inf")))
+        x = x_next / ((upper + lower) / 2)
+        if upper / lower <= stop_ratio:
+            break
+    return float(upper)
 
 
 class deteCT(LIONDataset):
@@ -351,8 +372,9 @@ class deteCT(LIONDataset):
     def _reconstruct(self, sinogram):
         """The reconstruction of one ``sinogram`` (``do_recon``), with
         ``recon_algo``: "nag_ls", 100 iterations of least squares kept
-        non-negative, or "fdk", unclipped; on the dataset's device, with its
-        geometry's operator."""
+        non-negative, with the step the dataset's own reconstructions were
+        made with (``_ata_max_eigenvalue``, once per dataset), or "fdk",
+        unclipped; on the dataset's device, with its geometry's operator."""
         op = self.get_operator()
         sinogram = sinogram.to(self.device)
         if self.recon_algo == "fdk":
@@ -362,7 +384,7 @@ class deteCT(LIONDataset):
                 f"recon_algo must be 'nag_ls' or 'fdk', not {self.recon_algo!r}"
             )
         if getattr(self, "_max_eigen", None) is None:  # once per dataset
-            self._max_eigen = float(power_method(op, device=self.device)) ** 2
+            self._max_eigen = _ata_max_eigenvalue(op, device=self.device)
         return nag_ls(
             sinogram, op, 100, max_eigen=self._max_eigen, min_constraint=0, verbose=0
         )

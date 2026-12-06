@@ -114,8 +114,10 @@ with 0.2.0 don't load.
   to 137 ms on an RTX 4070). Models that use the adjoint (LPD, LG) train
   slightly differently. The 2DeteCT loader's own reconstructions
   (`do_recon`) are LION's NAG-LS and FDK with the dataset's operator (they
-  were ts_algorithms', with tomosipo), on the dataset's device, with A^T A's
-  largest eigenvalue estimated once per dataset rather than per slice.
+  were ts_algorithms', with tomosipo), on the dataset's device. NAG-LS takes
+  the step the dataset's reconstructions were made with (ts_algorithms'
+  eigenvalue estimate, once per dataset rather than per slice): with TIGRE
+  they are 0.6-0.7 dB nearer the dataset's than tomosipo's were.
 - **The simulated fan-beam geometries' detector rows are as high as the
   image's slice magnified to the detector** (`Geometry.default_parameters`
   and its sparse presets: 1.07 mm, was 1 mm; `LIDC_IDRI.default_geometry`:

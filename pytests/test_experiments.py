@@ -118,10 +118,23 @@ def test_detect_loader_adds_noise_with_the_slice_I0(tmp_path, monkeypatch):
     assert seen == [290, 100, 290]  # slice 1 of the sample is detector 2
 
 
+def test_detect_eigenvalue_estimate_is_an_upper_bound():
+    """The 2DeteCT loader's NAG-LS step: A^T A's largest eigenvalue from
+    above, within 1% (as ts_algorithms' ATA_max_eigenvalue)."""
+    from LION.data_loaders.deteCT import _ata_max_eigenvalue
+    from pytests.helpers import ImageMatrixOp
+
+    A = torch.rand(50, 36, generator=torch.Generator().manual_seed(0))
+    op = ImageMatrixOp(A, (1, 6, 6), range_shape=(1, 1, 50))
+    largest = float(torch.linalg.eigvalsh(A.T @ A).max())
+    estimate = _ata_max_eigenvalue(op, device="cpu")
+    assert largest * (1 - 1e-5) <= estimate <= largest * 1.01
+
+
 @pytest.mark.filterwarnings("ignore:You are not using any detector query")
 def test_detect_reconstructs_with_lion(tmp_path, monkeypatch):
-    """do_recon: LION's NAG-LS (100 iterations, non-negative; A^T A's largest
-    eigenvalue, power_method's squared, once per dataset) or FDK (unclipped),
+    """do_recon: LION's NAG-LS (100 iterations, non-negative; the step from
+    ts_algorithms' eigenvalue estimate, once per dataset) or FDK (unclipped),
     with the dataset's operator."""
     import LION.data_loaders.deteCT as detect_module
 
@@ -130,7 +143,7 @@ def test_detect_reconstructs_with_lion(tmp_path, monkeypatch):
     monkeypatch.setattr(data, "get_operator", lambda: "op")
     monkeypatch.setattr(
         detect_module,
-        "power_method",
+        "_ata_max_eigenvalue",
         lambda op, device: calls.append("eig") or 7.0,
     )
     monkeypatch.setattr(
@@ -154,8 +167,8 @@ def test_detect_reconstructs_with_lion(tmp_path, monkeypatch):
     data._reconstruct(sino)
     assert calls == [
         "eig",
-        ("nag_ls", "op", 100, 49.0, 0),
-        ("nag_ls", "op", 100, 49.0, 0),
+        ("nag_ls", "op", 100, 7.0, 0),
+        ("nag_ls", "op", 100, 7.0, 0),
         ("fdk", "op", False),
     ]
     data.recon_algo = "sirt"
