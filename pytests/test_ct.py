@@ -177,6 +177,22 @@ def test_ct_op_adjointness(backend):
 # FDK / FBP
 
 
+def test_parker_weights_count_each_ray_once():
+    """Parker weights (TIGRE's) are between 0 and 1, and on a short fan-beam
+    scan each detector column's weights, times the angular step, add up to pi:
+    every ray counts once."""
+    from LION.operators.ct.fdk import _parker_weights
+
+    n_u, du, dsd = 128, 0.8, 1536.0
+    delta = np.arctan((n_u / 2 - 0.5) * du / dsd)  # half the fan angle
+    for extra in (0.0, 0.3):
+        angles = np.linspace(0, np.pi + 2 * delta + extra + 1e-9, 2000)
+        w = _parker_weights(angles, n_u, du, dsd, 1.0)
+        assert w.shape == (2000, n_u) and np.all((w >= 0) & (w <= 1))
+        step = angles[1] - angles[0]
+        np.testing.assert_allclose(w.sum(axis=0) * step, np.pi, rtol=1e-2)
+
+
 def fan_geometry():
     voxel = 300 / 64
     return Geometry(

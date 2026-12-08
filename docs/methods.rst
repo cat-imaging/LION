@@ -294,7 +294,8 @@ trained model; :doc:`tutorials/d10_reconstructors` puts them side by side.
 
 Classical reconstructions, for any operator (``LION.classical_algorithms``):
 conjugate gradient, FISTA (Beck and Teboulle, 2009), SPGL1 (van den Berg and
-Friedlander, 2008); for CT (``LION.operators.ct``): FDK/FBP (TIGRE's), SIRT, TV
+Friedlander, 2008); for CT (``LION.operators.ct``): FDK/FBP (TIGRE's; for short fan-beam scans,
+``fdk(..., parker=True)``: Parker weights, Wesarg et al., 2002), SIRT, TV
 minimisation (Sidky et al., 2012) and least squares by Nesterov's accelerated
 gradient (NAG-LS; Nesterov, 2003), in torch on the CT operator; and any of
 TIGRE's algorithms with ``tigre_algorithm``.

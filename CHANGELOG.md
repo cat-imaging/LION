@@ -16,6 +16,10 @@ with 0.2.0 don't load.
 
 ### Added
 
+- **Parker weights in FDK** for short fan-beam scans:
+  `fdk(sino, op, parker=True)` (or the smoothing parameter q of Wesarg et
+  al.), TIGRE's weights and scaling (TIGRE backend). Off by default (#410).
+
 - **TIGRE is LION's CT backend** (3.3.2 or later; LION installs 3.3.3 from
   TIGRE's prebuilt wheels on Linux x86-64 and ARM64, and Windows x86-64): projection,
   backprojection, autograd (TIGRE's PyTorch bindings) and FDK, on the
