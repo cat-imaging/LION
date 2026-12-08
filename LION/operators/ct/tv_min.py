@@ -9,13 +9,8 @@ from __future__ import annotations
 from typing import Callable, Optional
 
 import torch
-from tqdm import trange
+from tqdm import tqdm, trange
 
-from LION.operators.ct._batching import (
-    batched_reconstruction,
-    call_callbacks,
-    sample_verbose,
-)
 from LION.operators.ct.ct_geometry import Geometry
 from LION.operators.Operator import Operator
 from LION.utils.math import power_method
@@ -54,19 +49,26 @@ def tv_min(
     """
     callbacks = [] if callbacks is None else callbacks
 
-    def recon_fn(op, sino_i, i):
-        return _tv_min_sample(
+    if isinstance(op, Geometry):
+        op = op.make_operator()
+    batched = sino.dim() == 4
+    sinos = sino if batched else sino[None]
+    sample_bars = verbose >= (2 if batched else 1)  # each sample's iterations
+    recon = [
+        _tv_min_sample(
             op,
-            sino_i,
+            y,
             lam,
             num_iterations,
             L,
             non_negativity,
-            sample_verbose(sino, verbose) >= 1,
+            sample_bars,
             callbacks,
         )
-
-    return batched_reconstruction(recon_fn, sino, op, verbose, "TV-min")
+        for y in tqdm(sinos, desc="TV-min", disable=not batched or verbose < 1)
+    ]
+    recon = torch.stack(recon)
+    return recon if batched else recon[0]
 
 
 def _gradient_weights(like: torch.Tensor) -> torch.Tensor:
@@ -136,6 +138,6 @@ def _tv_min_sample(
             u_new = torch.clamp(u_new, min=0.0)
         u_avg = u_new + theta * (u_new - u)
         u = u_new
-        if call_callbacks(callbacks, u, iteration):
+        if any([callback(u, iteration) for callback in callbacks]):  # all called
             break
     return u

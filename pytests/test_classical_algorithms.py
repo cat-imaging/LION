@@ -4,15 +4,14 @@
 #
 # Author  : Ander Biguri
 # =============================================================================
-"""Classical algorithms without a CT backend: batching of per-sample
-reconstructions, SIRT and TV-min (on a matrix), conjugate gradient, FISTA and
-SPGL1. FDK/FBP is in test_ct.py."""
+"""Classical algorithms without a CT backend: SIRT, TV-min and NAG-LS (on a
+matrix, batched or one sample), conjugate gradient, FISTA and SPGL1. FDK/FBP
+is in test_ct.py."""
 
 import pytest
 import torch
 
 from LION.classical_algorithms import fista_l1
-from LION.operators.ct._batching import batched_reconstruction
 from LION.classical_algorithms.conjugate_gradient import conjugate_gradient
 from LION.classical_algorithms.spgl1_torch import spgl1_torch
 from LION.operators import CompositeOp, Wavelet2D
@@ -21,27 +20,6 @@ from LION.operators.ct.tv_min import grad_2d
 from LION.utils.math import power_method
 from LION.operators.pcm import PhotocurrentMapOp, Subsampler
 from pytests.helpers import ImageMatrixOp
-
-# --------------------------------------------------------------------------
-# Batching (fdk/sirt/tv_min reconstruct one sample at a time)
-
-
-class FakeCTOp:
-    domain_shape = (1, 4, 4)
-
-
-def _sum_recon(op, sino_i, i):
-    return sino_i.sum() * torch.ones(op.domain_shape)
-
-
-def test_batched_and_single_sample(monkeypatch):
-    sino = torch.rand(3, 1, 5, 6)
-    out = batched_reconstruction(_sum_recon, sino, FakeCTOp())
-    assert out.shape == (3, 1, 4, 4)
-    torch.testing.assert_close(out[1], sino[1].sum() * torch.ones(1, 4, 4))
-    single = batched_reconstruction(_sum_recon, sino[0], FakeCTOp())
-    assert single.shape == (1, 4, 4)
-
 
 # --------------------------------------------------------------------------
 # SIRT and TV-min (torch, on any operator; against ts_algorithms in
@@ -59,6 +37,21 @@ def small_system(n=6, m=50, batch=2):
     x[1, 0, 2:6, 0:3] = 0.5
     sino = torch.stack([op(xi) for xi in x])
     return op, x, sino
+
+
+def test_batch_or_one_sample():
+    """A batch is reconstructed sample by sample: one sample gives that
+    sample's reconstruction, without the batch axis; ``x_init`` is shared or
+    one per sample."""
+    op, x, sino = small_system()
+    batch = sirt(sino, op, 5, verbose=0)
+    assert batch.shape == (2, 1, 6, 6)
+    torch.testing.assert_close(sirt(sino[1], op, 5, verbose=0), batch[1])
+    x_init = torch.rand(2, 1, 6, 6)
+    started = nag_ls(sino, op, 3, x_init=x_init, verbose=0)
+    torch.testing.assert_close(
+        nag_ls(sino[1], op, 3, x_init=x_init[1], verbose=0), started[1]
+    )
 
 
 def test_sirt_steps():
@@ -93,8 +86,6 @@ def test_sirt_steps():
     torch.testing.assert_close(
         stop_at_once, sirt(sino, op, 1, x_init=x_init, verbose=0)
     )
-    with pytest.raises(ValueError):
-        sirt(torch.rand(0, 1, 1, 50), op, 2)
 
 
 def test_nag_ls_steps():

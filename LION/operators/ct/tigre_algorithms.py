@@ -14,7 +14,6 @@ import copy
 import numpy as np
 import torch
 
-from LION.operators.ct._batching import batched_reconstruction
 from LION.operators.ct.CTProjectionOp import CTProjectionOp
 from LION.operators.ct.ct_geometry import Geometry
 from LION.utils.tigre_import import import_tigre
@@ -48,14 +47,18 @@ def tigre_algorithm(
     geometry = op if isinstance(op, Geometry) else op.geometry
     tigre_op = CTProjectionOp(copy.deepcopy(geometry), backend="tigre")
 
-    def recon_fn(op, sino_i, i):
-        proj = sino_i.permute(1, 0, 2).detach().to(torch.float32).cpu().numpy()
+    batched = sino.dim() == 4
+    recon = []
+    for y in sino if batched else sino[None]:
+        proj = y.permute(1, 0, 2).detach().to(torch.float32).cpu().numpy()
         image = algorithm(
-            np.ascontiguousarray(proj), op._tigre_geo, op._tigre_angles, **kwargs
+            np.ascontiguousarray(proj),
+            tigre_op._tigre_geo,
+            tigre_op._tigre_angles,
+            **kwargs,
         )
         if isinstance(image, tuple):
             image = image[0]
-        return torch.as_tensor(np.asarray(image), device=sino_i.device)
-
-    with torch.no_grad():
-        return batched_reconstruction(recon_fn, sino, tigre_op)
+        recon.append(torch.as_tensor(np.asarray(image), device=y.device))
+    recon = torch.stack(recon)
+    return recon if batched else recon[0]

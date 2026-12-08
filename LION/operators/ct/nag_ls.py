@@ -10,14 +10,8 @@ import math
 from typing import Callable, Optional
 
 import torch
-from tqdm import trange
+from tqdm import tqdm, trange
 
-from LION.operators.ct._batching import (
-    batched_reconstruction,
-    call_callbacks,
-    per_sample,
-    sample_verbose,
-)
 from LION.operators.ct.ct_geometry import Geometry
 from LION.operators.Operator import Operator
 from LION.utils.math import power_method
@@ -66,23 +60,35 @@ def nag_ls(
     """
     callbacks = [] if callbacks is None else callbacks
 
-    def recon_fn(op, sino_i, i):
-        return _nag_ls_sample(
-            op,
-            sino_i,
-            num_iterations,
-            max_eigen,
-            l2_regularization,
-            min_constraint,
-            max_constraint,
-            per_sample(x_init, op, i),
-            volume_mask,
-            projection_mask,
-            sample_verbose(sino, verbose) >= 1,
-            callbacks,
+    if isinstance(op, Geometry):
+        op = op.make_operator()
+    batched = sino.dim() == 4
+    sinos = sino if batched else sino[None]
+    sample_bars = verbose >= (2 if batched else 1)  # each sample's iterations
+    shared_x_init = x_init is None or x_init.dim() == len(op.domain_shape)
+    recon = []
+    for i, y in enumerate(
+        tqdm(sinos, desc="NAG-LS", disable=not batched or verbose < 1)
+    ):
+        x0 = x_init if shared_x_init else x_init[i]
+        recon.append(
+            _nag_ls_sample(
+                op,
+                y,
+                num_iterations,
+                max_eigen,
+                l2_regularization,
+                min_constraint,
+                max_constraint,
+                x0,
+                volume_mask,
+                projection_mask,
+                sample_bars,
+                callbacks,
+            )
         )
-
-    return batched_reconstruction(recon_fn, sino, op, verbose, "NAG-LS")
+    recon = torch.stack(recon)
+    return recon if batched else recon[0]
 
 
 @torch.no_grad()
@@ -127,6 +133,6 @@ def _nag_ls_sample(
         next_step_lambda = (1 + math.sqrt(1 + 4 * step_lambda**2)) / 2
         step_gamma = (1 - step_lambda) / next_step_lambda
         z = (1 - step_gamma) * x + step_gamma * x_previous
-        if call_callbacks(callbacks, x, iteration):
+        if any([callback(x, iteration) for callback in callbacks]):  # all called
             break
     return x

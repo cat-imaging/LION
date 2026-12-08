@@ -10,7 +10,6 @@ import numpy as np
 import torch
 
 from LION.operators.ct import _tigre
-from LION.operators.ct._batching import batched_reconstruction
 from LION.operators.ct.ct_geometry import Geometry
 from LION.operators.Operator import Operator
 
@@ -36,13 +35,16 @@ def fdk(
     backprojection with FDK's weights. With the tomosipo backend,
     ts_algorithms' ``fdk``/``fbp``."""
 
-    def recon_fn(op, sino_i, i):
-        sub_recon = _fdk_sample(op, sino_i, differentiable)
-        if clip:
-            sub_recon = torch.clip(sub_recon, min=0)
-        return sub_recon
-
-    return batched_reconstruction(recon_fn, sino, op)
+    if isinstance(op, Geometry):
+        op = op.make_operator()
+    batched = sino.dim() == 4
+    # stacked (not written into a new tensor) to keep autograd graphs
+    recon = torch.stack(
+        [_fdk_sample(op, y, differentiable) for y in (sino if batched else sino[None])]
+    )
+    if clip:
+        recon = torch.clip(recon, min=0)
+    return recon if batched else recon[0]
 
 
 def _fdk_sample(op, y: torch.Tensor, differentiable: bool) -> torch.Tensor:
