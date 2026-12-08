@@ -19,9 +19,10 @@ import torch
 from LION.utils.optional_import import import_optional
 
 _MISSING = (
-    "It is part of the tomosipo CT backend (tomosipo, ts_algorithms and "
-    "astra-toolbox). Install the conda environment (env_base.yml) as described "
-    "in LION's README, or use the TIGRE backend (LION's default)."
+    "It is part of the optional tomosipo CT backend (tomosipo, ts_algorithms "
+    "and astra-toolbox), not installed by default: see 'Optional: the "
+    "tomosipo/ASTRA backend' in LION's README (astra-toolbox from conda, then "
+    "pip install '.[tomosipo]'), or use the TIGRE backend (LION's default)."
 )
 
 #: LION's (TIGRE's) angle ``a`` is tomosipo's ``a + TOMOSIPO_ANGLE_OFFSET``:
