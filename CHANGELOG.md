@@ -7,12 +7,19 @@ each release).
 
 ## Unreleased: 1.0.0
 
-LION's first stable release. Since 0.2.0, most of LION has been reviewed,
-fixed and made consistent, and it gained what research needs to be repeated:
-records, evaluation and publishing. From 1.0, a model or experiment saved with
-1.0 loads in any 1.x, and a parameter missing from an older file means the
-old behaviour. Until 1.0, nothing was kept backwards compatible: files saved
-with 0.2.0 don't load.
+LION's first stable release. From 1.0, a model or experiment saved with 1.0
+loads in any 1.x, and a parameter missing from an older file means the old
+behaviour.
+
+## 0.3.0 (8 December 2026)
+
+Since 0.2.0, most of LION has been reviewed, fixed and made consistent; it
+gained what research needs to be repeated (records, evaluation and
+publishing), and TIGRE became its CT backend, with tomosipo an optional
+install. Nothing is backwards compatible yet: files saved with 0.2.0 don't
+load, and results change (TIGRE, the fan presets' detector rows,
+`power_method`, Parker weights on limited-angle fan-beam problems: see
+Changed). The next release is 1.0.
 
 ### Added
 

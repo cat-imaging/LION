@@ -39,6 +39,8 @@ pip install .
 
 With mamba, use `mamba env create --file=env_base.yml --name=lion` and `mamba activate lion` instead.
 
+This installs the latest code (`main`). For a release, check out its tag before installing, e.g. `git checkout v0.3.0` (releases and their changes: [CHANGELOG.md](CHANGELOG.md)).
+
 Everything compiled, torch included, comes from conda (`env_base.yml`), so all of it uses the same C++ runtime. Don't install torch with pip on top: a pip torch loads the system's C++ runtime, and conda's libraries (scipy, ...) then fail with `CXXABI_... not found` on machines with an older system. Create the environment fresh from `env_base.yml` rather than updating an old one.
 
 - **CUDA version**: set by `cuda-version` in `env_base.yml` (12.9). Any CUDA 12 driver runs it (`nvidia-smi` shows the driver's CUDA version).
