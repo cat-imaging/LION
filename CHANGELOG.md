@@ -180,6 +180,15 @@ patients left out (#249), validation keeping the best model for scores
   paper's data are a paper script), the LUNA16 code (#301), the hackathon
   scripts (#310), `setup.py` (#306), `Geometry.default_geo` (#351), the
   empty `LION.models.fully_learned`.
+- `fdk`'s `differentiable` parameter: `fdk` is differentiable whenever its
+  sinogram needs gradients (`requires_grad`, with gradients enabled), and
+  builds no autograd graph otherwise.
+- `LION/utils/tigre_import.py`, `tomosipo_import.py`, `mrpro_import.py` and
+  `spyrit_import.py`: one `import_optional(module, feature, missing)`
+  (`LION/utils/optional_import.py`), with each library's install message next
+  to the code that uses it.
+- `LION/operators/ct/_batching.py`: each reconstruction loops over its
+  samples itself.
 
 ## 0.2.0 (30 March 2026)
 

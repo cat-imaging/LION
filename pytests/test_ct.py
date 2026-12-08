@@ -260,9 +260,10 @@ def test_differentiable_matches_default(geometry):
     op = geometry.make_operator()
     sino = op(phantom(geometry)[0]).unsqueeze(0)
     sino = sino + 0.1 * torch.randn_like(sino)
+    needs_gradients = sino.clone().requires_grad_()  # the autograd path
     for clip in (False, True):
         torch.testing.assert_close(
-            fdk(sino, op, clip=clip, differentiable=True),
+            fdk(needs_gradients, op, clip=clip).detach(),
             fdk(sino, op, clip=clip),
             rtol=1e-4,
             atol=1e-4,
@@ -283,7 +284,7 @@ def test_differentiable_matches_default(geometry):
     op = geometry.make_operator()
     y = torch.randn(1, *op.range_shape, device="cuda", requires_grad=True)
     x = torch.randn(1, *op.domain_shape, device="cuda")
-    Ly = fdk(y, op, clip=False, differentiable=True)
+    Ly = fdk(y, op, clip=False)  # y needs gradients
     (grad,) = torch.autograd.grad(Ly, y, grad_outputs=x)
 
     with torch.no_grad():

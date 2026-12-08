@@ -403,8 +403,8 @@ def itnet_params(step_size, learned_step):
 
 
 def test_data_step_is_differentiable(no_ct_operator, monkeypatch):
-    """The ItNet update must use the autograd operator and a differentiable FDK,
-    so gradients reach the data-consistency term (checked with torch stand-ins:
+    """The ItNet update must use the autograd operator (so FDK is
+    differentiable), so gradients reach the data-consistency term (checked with torch stand-ins:
     the CT operator is a fixed linear map, FDK its adjoint)."""
     torch.manual_seed(0)
     operator_params = Geometry.default_parameters()
@@ -417,8 +417,8 @@ def test_data_step_is_differentiable(no_ct_operator, monkeypatch):
 
     calls = []
 
-    def fake_fdk(sino, op, clip=True, differentiable=False):
-        calls.append((clip, differentiable))
+    def fake_fdk(sino, op, clip=True):
+        calls.append((clip, sino.requires_grad))
         return (sino.reshape(sino.shape[0], -1) @ M).reshape(sino.shape[0], 1, H, W)
 
     def not_differentiable(x):
@@ -431,8 +431,9 @@ def test_data_step_is_differentiable(no_ct_operator, monkeypatch):
     sino = torch.randn(2, 1, 1, 10, requires_grad=True)
     (grad,) = torch.autograd.grad(model(sino).sum(), sino)
     assert grad.abs().sum() > 0
-    # initial FDK, then one differentiable, unclipped FDK per iteration
-    assert calls == [(False, False)] + [(False, True)] * 3
+    # initial FDK, then one unclipped FDK of a residual that needs gradients
+    # per iteration
+    assert calls[1:] == [(False, True)] * 3
 
 
 # --------------------------------------------------------------------------

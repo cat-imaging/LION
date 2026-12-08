@@ -222,7 +222,7 @@ def test_tigre_operator_in_lion_layout(stand_in_tigre, mode):
     recon = fdk(yb.detach(), op, clip=False)
     assert recon.shape == xb.shape
     sino = yb.detach().requires_grad_()
-    fdk(sino, op, differentiable=True).sum().backward()
+    fdk(sino, op).sum().backward()  # sino needs gradients
     assert sino.grad.shape == sino.shape
 
 

@@ -142,11 +142,9 @@ class ItNet(LIONmodel):
             unet = getattr(self, f"Unet_{i}")
             img = unet(img)
             # Data-consistency step, differentiable end to end: the residual uses
-            # the autograd-wrapped operator and the FDK backprojects through
-            # autograd too. Residuals are signed, so they are not clipped.
+            # the autograd-wrapped operator, so FDK backprojects through autograd
+            # too. Residuals are signed, so they are not clipped.
             residual = self.A(img) - sino
-            img = img - self.step_size[i] * fdk(
-                residual, self.op, clip=False, differentiable=True
-            )
+            img = img - self.step_size[i] * fdk(residual, self.op, clip=False)
 
         return img

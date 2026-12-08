@@ -76,13 +76,13 @@ def is_cone_beam(op) -> bool:
     )
 
 
-def fdk_sample(op, y: torch.Tensor, differentiable: bool) -> torch.Tensor:
+def fdk_sample(op, y: torch.Tensor) -> torch.Tensor:
     """ts_algorithms' FDK (fan beam) or FBP (parallel beam) of one
-    ``(C, angles, detectors)`` sinogram. ``differentiable``: the same steps,
-    with tomosipo's autograd backprojection."""
+    ``(C, angles, detectors)`` sinogram; if ``y`` needs gradients, the same
+    steps with tomosipo's autograd backprojection."""
     ts_algorithms = import_optional("ts_algorithms", "fdk", _MISSING)
     cone = is_cone_beam(op)
-    if not differentiable:
+    if not (torch.is_grad_enabled() and y.requires_grad):
         return ts_algorithms.fdk(op._ts, y) if cone else ts_algorithms.fbp(op._ts, y)
 
     # Same steps as ts_algorithms.fdk / fbp, with an autograd-aware backprojection.

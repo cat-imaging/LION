@@ -140,7 +140,7 @@ def replace_fdk(monkeypatch, stand_in):
     monkeypatch.setattr(
         fdk_module,
         "_fdk_sample",
-        lambda op, y, differentiable: stand_in(y, op),
+        lambda op, y: stand_in(y, op),
     )
 
 
