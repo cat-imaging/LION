@@ -302,13 +302,13 @@ class LPD(LIONmodel):
         for i in range(self.model_parameters.n_iters):
             primal_module = getattr(self, f"{i}_primal")
             dual_module = getattr(self, f"{i}_dual")
-            f_dual = self.A(f_primal[:, c : c + 1])
+            f_dual = self.op(f_primal[:, c : c + 1])
             h = self.__dual_step(g, h, f_dual, dual_module)
 
             step = self.lambda_dual[i]
             if self.model_parameters.step_positive:
                 step = step.abs()  # learned steps stay positive
-            update = step * self.AT(h[:, :1])
+            update = step * self.op.adjoint(h[:, :1])
             f_primal = self.__primal_step(f_primal, update, primal_module)
 
         return f_primal[:, 0:1]

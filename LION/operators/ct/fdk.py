@@ -26,11 +26,9 @@ def fdk(
     ``op``: the CT operator, or a Geometry to build it from. ``clip``: set
     negative values to zero.
 
-    Differentiable with respect to ``sino`` when ``sino`` needs gradients
-    (``sino.requires_grad``, with gradients enabled), e.g. FDK of a network's
-    output: the backprojection then goes through the backend's autograd
-    function (as ``op.autograd()``), slightly slower and using more memory.
-    Otherwise no autograd graph is built.
+    Differentiable with respect to ``sino`` when ``op`` is (``op.autograd()``),
+    e.g. FDK inside a network trained end to end: the backprojection then goes
+    through the backend's autograd function.
 
     TIGRE's FDK/FBP (``tigre.algorithms.fdk``/``fbp``, without Parker weights),
     in torch: cosine weights (fan beam), TIGRE's Ram-Lak filter, then TIGRE's
@@ -68,8 +66,6 @@ def _fdk_sample(op, y: torch.Tensor) -> torch.Tensor:
     else:
         scale = 1 / (4 * du)
     y = _filter_projections(y, n_angles, scale).to(torch.float32)
-    if torch.is_grad_enabled() and y.requires_grad:
-        return _tigre.to_autograd(op, "FDK")[1](y)
     return _tigre.Atb(op, y, "FDK")
 
 

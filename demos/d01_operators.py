@@ -155,10 +155,10 @@ x0 = op.default_reconstruction(y)
 # Training through the operator
 # -----------------------------
 # Unrolled models (LPD, LG, ...) differentiate through the operator.
-# ``op.autograd()`` gives the projection and backprojection as torch
-# autograd functions:
+# ``op.autograd()`` gives the same operator, whose projection ``A(x)`` and
+# backprojection ``A.adjoint(y)`` are differentiable:
 
-A, AT = op.autograd()  # on batches, (B, 1, H, W)
+A = op.autograd()  # on batches, (B, 1, H, W), or one image
 x = torch.zeros_like(image[None], requires_grad=True)  # a batch of one
 loss = ((A(x) - y[None]) ** 2).mean()
 loss.backward()

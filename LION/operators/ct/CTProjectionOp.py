@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import Literal
 
+import copy
+
 import torch
 
 from LION.operators.ct import _tigre
@@ -29,7 +31,7 @@ class CTProjectionOp(Operator):
     ``(1, angles, detectors)``.
 
     Calling the operator, ``op(x)``, and ``adjoint`` compute without autograd;
-    ``autograd()`` gives differentiable versions of both. Its default
+    ``autograd()`` gives a copy whose calls are differentiable. Its default
     reconstruction is FDK."""
 
     def __init__(
@@ -56,38 +58,40 @@ class CTProjectionOp(Operator):
             self._tigre_geo, self._tigre_angles = _tigre.tigre_geometry(geometry)
 
     def __call__(self, x: torch.Tensor, out=None) -> torch.Tensor:
-        """The projections (sinogram) of the image ``x``. ``out``: where to
-        write them (for tomosipo's ``to_autograd``)."""
-        if self.backend == "tomosipo":
-            return self._ts._fp(x, out=out)
-        sino = _tigre.Ax(self, x)
+        """The projections (sinogram) of the image(s) ``x``. ``out``: where
+        to write them."""
+        sino = self.forward(x)
         if out is None:
             return sino
         return out.copy_(sino)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """The projections (sinogram) of the image ``x``. Call the operator,
-        ``op(x)``, rather than this method (as for torch modules)."""
+        """The projections (sinogram) of the image(s) ``x``. Call the
+        operator, ``op(x)``, rather than this method (as for torch modules)."""
         if self.backend == "tomosipo":
-            return self._ts._fp(x)
+            from LION.operators.ct import _tomosipo
+
+            return _tomosipo.project(self, x)
         return _tigre.Ax(self, x)
 
     def adjoint(self, y: torch.Tensor) -> torch.Tensor:
         """The backprojection of the projections ``y``."""
         if self.backend == "tomosipo":
-            return self._ts._bp(y)
-        return _tigre.Atb(self, y)
-
-    def autograd(self):
-        """Autograd versions of the operator and its adjoint, on batches:
-        TIGRE's PyTorch bindings (``AXFunction``, ``ATBFunction``), whose
-        gradients are the matched backprojection and the projection (or
-        tomosipo's ``to_autograd`` wrappers)."""
-        if self.backend == "tomosipo":
             from LION.operators.ct import _tomosipo
 
-            return _tomosipo.to_autograd(self)
-        return _tigre.to_autograd(self)
+            return _tomosipo.backproject(self, y)
+        return _tigre.Atb(self, y)
+
+    def autograd(self) -> "CTProjectionOp":
+        """A copy of this operator whose calls, ``op(x)`` and
+        ``op.adjoint(y)``, are differentiable: TIGRE's autograd functions
+        (``AXFunction``, ``ATBFunction``), whose gradients are the matched
+        backprojection and the projection (tomosipo's ``to_autograd`` with that
+        backend). ``fdk`` with it is differentiable too. With inputs that need
+        no gradients, nothing is recorded and it costs what ``op`` costs."""
+        op = copy.copy(self)
+        op.differentiable = True
+        return op
 
     def default_reconstruction_fn(self):
         """``fdk``: FDK (fan or cone beam) or FBP (parallel beam), clipped at 0."""

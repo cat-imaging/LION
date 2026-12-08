@@ -493,7 +493,7 @@ class AnglesOp:
         return image.mean() * torch.ones(1, 1, len(self.angles), 8)
 
     def autograd(self):
-        return self, None
+        return self
 
     def default_reconstruction_fn(self):
         return mean_reconstruction

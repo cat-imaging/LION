@@ -403,9 +403,9 @@ def itnet_params(step_size, learned_step):
 
 
 def test_data_step_is_differentiable(no_ct_operator, monkeypatch):
-    """The ItNet update must use the autograd operator (so FDK is
-    differentiable), so gradients reach the data-consistency term (checked with torch stand-ins:
-    the CT operator is a fixed linear map, FDK its adjoint)."""
+    """ItNet's operator is the autograd one, in its projections and its FDKs,
+    so gradients reach the data-consistency term (checked with torch
+    stand-ins: the CT operator is a fixed linear map, FDK its adjoint)."""
     torch.manual_seed(0)
     operator_params = Geometry.default_parameters()
     model = ItNet(operator_params, itnet_params(0.5, True))
@@ -418,22 +418,19 @@ def test_data_step_is_differentiable(no_ct_operator, monkeypatch):
     calls = []
 
     def fake_fdk(sino, op, clip=True):
-        calls.append((clip, sino.requires_grad))
+        calls.append((clip, op is model.op))
         return (sino.reshape(sino.shape[0], -1) @ M).reshape(sino.shape[0], 1, H, W)
 
-    def not_differentiable(x):
-        raise AssertionError("the data step must use self.A, not self.op")
-
     monkeypatch.setattr(itnet_module, "fdk", fake_fdk)
-    model.A, model.op = A, not_differentiable
+    model.op = A
     model.Unet_0 = model.Unet_1 = model.Unet_2 = torch.nn.Identity()
 
     sino = torch.randn(2, 1, 1, 10, requires_grad=True)
     (grad,) = torch.autograd.grad(model(sino).sum(), sino)
     assert grad.abs().sum() > 0
-    # initial FDK, then one unclipped FDK of a residual that needs gradients
-    # per iteration
-    assert calls[1:] == [(False, True)] * 3
+    # initial FDK, then one unclipped FDK per iteration, all with the model's
+    # operator (its autograd one, made by _make_operator(autograd=True))
+    assert calls == [(False, True)] * 4
 
 
 # --------------------------------------------------------------------------
@@ -471,8 +468,15 @@ def make_lpd(module, monkeypatch, calls=None, **params):
     def AT(y):
         return (y.reshape(y.shape[0], -1) @ M).reshape(y.shape[0], 1, 8, 8)
 
+    class MatrixStandIn(CTStandIn):
+        def __call__(self, x):
+            return A(x)
+
+        def adjoint(self, y):
+            return AT(y)
+
     def make_operator(self, autograd=False):
-        self.op, self.A, self.AT = CTStandIn((1, 8, 8), (1, 6, 5)), A, AT
+        self.op = MatrixStandIn((1, 8, 8), (1, 6, 5))
 
     monkeypatch.setattr(LIONmodel, "_make_operator", make_operator)
     # the CT operator's default reconstruction (FDK): a stand-in
@@ -552,11 +556,10 @@ def test_models_differentiating_through_an_operator_need_its_autograd(monkeypatc
     the operator otherwise (e.g. AR, for its shape) works with it."""
     from LION.models.iterative_unrolled.LPD import LPD
     from LION.models.learned_regularizer.AR import AR
-    from LION.operators import Operator
     from pytests.helpers import ImageMatrixOp
 
     class NoAutograd(ImageMatrixOp):
-        autograd = Operator.autograd
+        differentiable = False
 
     op = NoAutograd(torch.eye(64), (1, 8, 8), range_shape=(1, 8, 8))
     with pytest.raises(NotImplementedError, match="has no autograd"):
@@ -679,8 +682,7 @@ def test_tdv_gradient_is_that_of_its_regulariser(monkeypatch):
     from pytests.helpers import IdentityStandIn
 
     def make_operator(self, autograd=False):
-        self.op = IdentityStandIn((1, 24, 24))
-        self.A, self.AT = self.op.autograd()
+        self.op = IdentityStandIn((1, 24, 24)).autograd()
         self._resolve_initial_reconstruction(self.op)
 
     monkeypatch.setattr(LIONmodel, "_make_operator", make_operator)

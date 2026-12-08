@@ -167,7 +167,8 @@ validation_loader = DataLoader(validation, batch_size=4)
 # -------
 # A model derives from ``LIONmodel``. One that uses an operator takes its
 # parameters first and its own second, and makes the operator (with
-# ``autograd=True`` to differentiate through it: ``self.A``, ``self.AT``).
+# ``autograd=True`` to differentiate through it: ``self.op`` is then
+# ``op.autograd()``).
 # ``default_parameters()`` lists every setting, with ``model_input_type``:
 # what it takes. A model from a paper defines ``cite()``.
 #
@@ -205,7 +206,7 @@ class LearnedGradientDescent(LIONmodel):
     def forward(self, y):
         x = self.initial_reconstruction(y, self.op)
         for step in self.steps:
-            gradient = self.AT(self.A(x) - y)
+            gradient = self.op.adjoint(self.op(x) - y)
             x = x - step(torch.cat([x, gradient], dim=1))
         return x
 

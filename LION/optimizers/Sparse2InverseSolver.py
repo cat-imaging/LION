@@ -110,8 +110,7 @@ class Sparse2InverseSolver(LIONsolver):
                 i for split in target_splits for i in self.subgroup_indices[split]
             )
             op = self.operator_params.split(indices).make_operator()
-            forward, _ = op.autograd()
-            self.combo_ops_autograd[target_splits] = forward
+            self.combo_ops_autograd[target_splits] = op.autograd()
 
     def _calculate_noisy_sub_recons(self, y):
         subgroup_recons = {}

@@ -133,7 +133,6 @@ class ItNet(LIONmodel):
         )
 
     def forward(self, sino):
-        # Start from FDK (the input data needs no gradient)
         """The reconstructions of the sinograms ``sino`` (B, 1, angles,
         detectors)."""
         img = fdk(sino, self.op, clip=False)
@@ -141,10 +140,10 @@ class ItNet(LIONmodel):
         for i in range(self.model_parameters.n_iters):
             unet = getattr(self, f"Unet_{i}")
             img = unet(img)
-            # Data-consistency step, differentiable end to end: the residual uses
-            # the autograd-wrapped operator, so FDK backprojects through autograd
-            # too. Residuals are signed, so they are not clipped.
-            residual = self.A(img) - sino
+            # Data-consistency step, differentiable end to end (self.op is the
+            # autograd operator, in the projection and in FDK). Residuals are
+            # signed, so they are not clipped.
+            residual = self.op(img) - sino
             img = img - self.step_size[i] * fdk(residual, self.op, clip=False)
 
         return img

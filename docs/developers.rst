@@ -95,8 +95,9 @@ checks the arguments, fills ``model_parameters`` from
 ``default_parameters()`` (warning on names it doesn't know), stores torch's
 random state (so the initial weights can be made again) and the
 normalisation. The model then makes its operator with
-``self._make_operator()`` (``autograd=True`` gives ``self.A``, ``self.AT``
-when gradients go through it) and builds its layers.
+``self._make_operator()`` (with ``autograd=True`` when gradients go through
+it: ``self.op`` is then ``op.autograd()``, whose ``self.op(x)`` and
+``self.op.adjoint(y)`` are differentiable) and builds its layers.
 ``model_parameters.model_input_type`` says what ``forward`` takes:
 measurements (``SINOGRAM``: FBPConvNet, which runs FDK itself; LPD) or an
 image (``IMAGE``: the CNNs, given a reconstruction).

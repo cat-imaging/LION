@@ -99,7 +99,7 @@ class single_back_projections(Module):
             single_angle = copy.deepcopy(operator_params)
             single_angle.angles = angles[i : i + 1]
             # (B, 1, 1, detectors) -> (B, 1, H, W), differentiable
-            self.backprojections.append(single_angle.make_operator().autograd()[1])
+            self.backprojections.append(single_angle.make_operator().autograd().adjoint)
 
     def forward(self, sinogram):
         """The single-angle backprojections of ``sinogram`` (B, 1, angles,

@@ -56,7 +56,7 @@ class Noisier2InverseSolver(LIONsolver):
         warn_if_not_mse(loss_fn, "Noisier2Inverse")
 
         self.op_params = self.operator_params
-        self.projector, _ = self.op.autograd()
+        self.projector = self.op.autograd()
 
     @staticmethod
     def default_parameters() -> LIONParameter:
