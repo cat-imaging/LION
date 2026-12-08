@@ -11,13 +11,17 @@ from __future__ import annotations
 import torch
 
 from LION.operators.Operator import Operator
-from LION.utils.spyrit_import import import_spyrit
+from LION.utils.optional_import import import_optional
 
 
-# spyrit is imported on first use (LION.utils.spyrit_import), like tomosipo
+# spyrit (single-pixel imaging: the fast Walsh-Hadamard transform) is imported
+# on first use, so `import LION` doesn't load it nor torchvision and sympy
+_SPYRIT = "It is part of spyrit: pip install spyrit."
+
+
 def fwht(x, order=False, dim=-1):
     """spyrit's fast Walsh-Hadamard transform (``spyrit.core.torch.fwht``)."""
-    spyrit = import_spyrit("spyrit.core.torch", "WalshHadamard2D")
+    spyrit = import_optional("spyrit.core.torch", "WalshHadamard2D", _SPYRIT)
     return spyrit.fwht(x, order=order, dim=dim)
 
 

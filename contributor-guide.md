@@ -44,9 +44,12 @@ doesn't do.
 ## Imports and dependencies
 
 - **LION imports without its backends.** Each is imported only where it is
-  used, through its own module: `LION/utils/tomosipo_import.py` (tomosipo,
-  ts_algorithms), `tigre_import.py`, `mrpro_import.py`, `spyrit_import.py`. No module imports one
-  at the top (`pytests/test_imports.py`).
+  used, through `import_optional(module, feature, missing)`
+  (`LION/utils/optional_import.py`), with what it is part of and how to
+  install it (``missing``) written next to that code: TIGRE in
+  `operators/ct/_tigre.py`, tomosipo and ts_algorithms in `_tomosipo.py`,
+  mrpro in `Operator.py`, spyrit in `operators/pcm/`. No module imports one at
+  the top (`pytests/test_imports.py`).
 - A dependency is something LION imports. Packages used only by example
   scripts go in the `examples` extra, only by tests in `tests`.
 - No torchvision: image operations are plain torch

@@ -16,7 +16,13 @@ from __future__ import annotations
 import numpy as np
 import torch
 
-from LION.utils.tomosipo_import import import_tomosipo
+from LION.utils.optional_import import import_optional
+
+_MISSING = (
+    "It is part of the tomosipo CT backend (tomosipo, ts_algorithms and "
+    "astra-toolbox). Install the conda environment (env_base.yml) as described "
+    "in LION's README, or use the TIGRE backend (LION's default)."
+)
 
 #: LION's (TIGRE's) angle ``a`` is tomosipo's ``a + TOMOSIPO_ANGLE_OFFSET``:
 #: at angle 0, TIGRE's source is on +x and tomosipo's (astra's) on -y; both
@@ -28,7 +34,7 @@ TOMOSIPO_ANGLE_OFFSET = np.pi / 2
 def tomosipo_operator(geometry):
     """The tomosipo operator of a LION CT ``geometry``, in tomosipo's
     angles."""
-    ts = import_tomosipo("tomosipo", "CTProjectionOp")
+    ts = import_optional("tomosipo", "CTProjectionOp", _MISSING)
     angles = np.asarray(geometry.angles, dtype=float) + TOMOSIPO_ANGLE_OFFSET
     vg = ts.volume(
         shape=geometry.image_shape,
@@ -55,7 +61,7 @@ def tomosipo_operator(geometry):
 def to_autograd(op):
     """tomosipo's ``to_autograd`` versions of ``op``'s projection and
     backprojection, on batches."""
-    ts = import_tomosipo("tomosipo.torch_support", "CTProjectionOp.autograd")
+    ts = import_optional("tomosipo.torch_support", "CTProjectionOp.autograd", _MISSING)
     return (
         ts.to_autograd(op._ts, num_extra_dims=1),
         ts.to_autograd(op._ts.T, num_extra_dims=1),
@@ -64,7 +70,7 @@ def to_autograd(op):
 
 def is_cone_beam(op) -> bool:
     """Whether tomosipo's operator ``op._ts`` is a cone (fan) beam."""
-    geometry = import_tomosipo("tomosipo.geometry", "fdk")
+    geometry = import_optional("tomosipo.geometry", "fdk", _MISSING)
     return isinstance(
         op._ts.astra_compat_pg, (geometry.ConeGeometry, geometry.ConeVectorGeometry)
     )
@@ -74,7 +80,7 @@ def fdk_sample(op, y: torch.Tensor, differentiable: bool) -> torch.Tensor:
     """ts_algorithms' FDK (fan beam) or FBP (parallel beam) of one
     ``(C, angles, detectors)`` sinogram. ``differentiable``: the same steps,
     with tomosipo's autograd backprojection."""
-    ts_algorithms = import_tomosipo("ts_algorithms", "fdk")
+    ts_algorithms = import_optional("ts_algorithms", "fdk", _MISSING)
     cone = is_cone_beam(op)
     if not differentiable:
         return ts_algorithms.fdk(op._ts, y) if cone else ts_algorithms.fbp(op._ts, y)
@@ -84,10 +90,12 @@ def fdk_sample(op, y: torch.Tensor, differentiable: bool) -> torch.Tensor:
     # overwrite_y=False so that no tensor in the autograd graph is overwritten.
     if cone:
         # the ts_algorithms.fdk submodule (the package exports a function of that name)
-        fdk_module = import_tomosipo("ts_algorithms.fdk", "fdk")
+        fdk_module = import_optional("ts_algorithms.fdk", "fdk", _MISSING)
         y = fdk_module.fdk_weigh_projections(op._ts, y, overwrite_y=False)
-    y = import_tomosipo("ts_algorithms.fbp", "fdk").filter_sino(y, overwrite_y=False)
-    to_autograd = import_tomosipo("tomosipo.torch_support", "fdk").to_autograd
+    y = import_optional("ts_algorithms.fbp", "fdk", _MISSING).filter_sino(
+        y, overwrite_y=False
+    )
+    to_autograd = import_optional("tomosipo.torch_support", "fdk", _MISSING).to_autograd
     rec = to_autograd(op._ts.T)(y)
     # scaling from ts_algorithms.fbp, so that fdk(A(x)) ~ x
     vg, pg = op._ts.astra_compat_vg, op._ts.astra_compat_pg

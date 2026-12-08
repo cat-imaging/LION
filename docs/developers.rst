@@ -266,8 +266,9 @@ A kind of operator
   if it has a usual reconstruction (the baseline, and what image models get);
   ``split_count``/``split``/``split_measurements`` on its parameters if
   the self-supervised splitting methods apply.
-- Its backend, if it has one, is imported only in its folder, through a
-  ``LION/utils/<backend>_import.py``.
+- Its backend, if it has one, is imported only in its folder, through
+  ``import_optional`` (``LION/utils/optional_import.py``), with the message
+  saying how to install it next to that code.
 - Test ``adjoint`` with ``helpers.dotproduct_adjointness_test``.
 
 A dataset or an experiment

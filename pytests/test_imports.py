@@ -56,7 +56,7 @@ CALLS = {
     "from LION.operators.ct import sirt; sirt(torch.zeros(1, 2, 3), Geometry.default_parameters(), 2)": "CT backend",
     "from LION.operators.ct import CTProjectionOp; CTProjectionOp(Geometry.default_parameters())": "TIGRE CT backend",
     "from LION.operators.ct import CTProjectionOp; CTProjectionOp(Geometry.default_parameters(), backend='tomosipo')": "tomosipo CT backend",
-    "from LION.utils.mrpro_import import import_mrpro; import_mrpro('mrpro', 'MrproLinearOp')": "MRI backend (mrpro)",
+    "from LION.operators.Operator import _mrpro_linear_op; _mrpro_linear_op()": "MRI backend (mrpro)",
     "from LION.operators.pcm.WalshHadamard2D import fwht; fwht(torch.zeros(4))": "spyrit",
 }
 

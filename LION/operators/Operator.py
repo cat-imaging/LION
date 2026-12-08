@@ -13,7 +13,7 @@ from abc import ABC, abstractmethod
 import torch
 
 from LION.utils.common_primitives import DeviceLikeType
-from LION.utils.mrpro_import import import_mrpro
+from LION.utils.optional_import import import_optional
 
 
 def inverse_reconstruction(y: torch.Tensor, op: "Operator") -> torch.Tensor:
@@ -172,8 +172,10 @@ def _mrpro_linear_op():
     LinearOperator, and mrpro is only imported when needed (like tomosipo)."""
     global _MrproLinearOp
     if _MrproLinearOp is None:
-        LinearOperator = import_mrpro(
-            "mrpro.operators.LinearOperator", "MrproLinearOp"
+        LinearOperator = import_optional(
+            "mrpro.operators.LinearOperator",
+            "MrproLinearOp",
+            "It is LION's MRI backend (mrpro): pip install mrpro.",
         ).LinearOperator
 
         class MrproLinearOp(LinearOperator):

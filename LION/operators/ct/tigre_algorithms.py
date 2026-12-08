@@ -14,9 +14,9 @@ import copy
 import numpy as np
 import torch
 
+from LION.operators.ct._tigre import import_tigre
 from LION.operators.ct.CTProjectionOp import CTProjectionOp
 from LION.operators.ct.ct_geometry import Geometry
-from LION.utils.tigre_import import import_tigre
 
 
 def tigre_algorithm(

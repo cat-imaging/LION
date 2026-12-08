@@ -40,7 +40,7 @@ dependencies = [
     # Note: ts_algorithms doesn't specify any requirements in its setup.py so we need to make sure the dependencies are installed ourselves.
     # The main dependency is tomosipo which in turns depends on astra-toolbox.
 
-    # TIGRE, LION's default CT backend (LION/utils/tigre_import.py: TIGRE_VERSION).
+    # TIGRE, LION's default CT backend (LION/operators/ct/_tigre.py: TIGRE_VERSION).
     # Not on PyPI (`pip install tigre` is another package): TIGRE's own prebuilt
     # wheels from its GitHub releases, which bundle the CUDA runtime (no CUDA
     # toolkit or compiler needed; an NVIDIA driver to run), for Linux x86-64 and
@@ -69,9 +69,9 @@ dependencies = [
     # install use the `standalone` extra below: pip install ".[standalone]"
     # Libraries that depend on torch are installed here, by pip, after torch (README):
     # from conda they would bring a second, CPU-only pytorch (and MKL) into the env.
-    "mrpro",  # MRI backend, imported on use (LION/utils/mrpro_import.py)
+    "mrpro",  # MRI backend, imported on use (import_optional, in LION/operators/Operator.py)
     "pylidc",  # LION/data_loaders/LIDC_IDRI/pre_process_lidc_idri.py
-    "spyrit",  # Fast Walsh-Hadamard Transform, imported on use (LION/utils/spyrit_import.py)
+    "spyrit",  # Fast Walsh-Hadamard Transform, imported on use (import_optional, in LION/operators/pcm/)
     "torchdiffeq",  # LION/models/post_processing/cFBPConvNet.py, iterative_unrolled/cLPD.py
     "tqdm",
     # Not dependencies since October 2026, as LION does not import them:
