@@ -194,6 +194,9 @@ Changed). The next release is 1.0.
 
 ### Fixed
 
+- `env_base.yml` creates on Windows: it no longer asks for patchelf, a
+  Linux-only build tool nothing in LION uses (conda refused the file there).
+
 Many bugs, found by four reviews (#212–#270) and since; the PRs list them.
 Among them: saving parameters (#219), PSNR/SSIM with batch size 1 (#220),
 conjugate gradient stopping (#222), the 2DeteCT splits (#245), LIDC-IDRI

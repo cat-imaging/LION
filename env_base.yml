@@ -24,7 +24,6 @@ dependencies:
   - numpy>=2,<2.5  # numpy 2 (TIGRE's wheels are built with it); 2.5 and above break spgl1 0.0.3 (currently latest version)
   - opencv
   - pandas
-  - patchelf
   - pillow
   - pyside6
   - pywavelets
