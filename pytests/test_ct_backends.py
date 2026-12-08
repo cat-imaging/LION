@@ -285,8 +285,8 @@ def _phantom(op):
 
 @pytest.mark.tigre
 def test_fdk_with_parker_weights_is_tigres():
-    """On a short fan-beam scan, FDK with Parker weights is TIGRE's own fdk
-    (which uses them on short scans), and nearer the image than without."""
+    """On a short fan-beam scan, FDK uses Parker weights by default, as
+    TIGRE's own fdk: it is TIGRE's fdk, and nearer the image than without."""
     geometry = small_geometry("fan", n=64, n_detectors=96)
     du, dsd = geometry.detector_size[1] / 96, float(geometry.dsd)
     delta = np.arctan((96 / 2 - 0.5) * du / dsd)  # half the fan angle
@@ -295,12 +295,13 @@ def test_fdk_with_parker_weights_is_tigres():
     x = _phantom(op)
     sino = op(x)
 
-    with_parker = fdk(sino, op, clip=False, parker=True)
+    with_parker = fdk(sino, op, clip=False)  # on by default for a short scan
+    torch.testing.assert_close(with_parker, fdk(sino, op, clip=False, parker=True))
     tigre_own = tigre_algorithm("fdk", sino, op)
     assert torch.linalg.norm(tigre_own - with_parker) < 1e-3 * torch.linalg.norm(
         with_parker
     )
-    without = fdk(sino, op, clip=False)
+    without = fdk(sino, op, clip=False, parker=False)
     assert torch.linalg.norm(with_parker - x) < torch.linalg.norm(without - x)
     with pytest.raises(ValueError, match="fan-beam"):
         fdk(sino, CTProjectionOp(small_geometry("parallel")), parker=True)

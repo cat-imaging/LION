@@ -16,9 +16,14 @@ with 0.2.0 don't load.
 
 ### Added
 
-- **Parker weights in FDK** for short fan-beam scans:
-  `fdk(sino, op, parker=True)` (or the smoothing parameter q of Wesarg et
-  al.), TIGRE's weights and scaling (TIGRE backend). Off by default (#410).
+- **Parker weights in FDK** for short fan-beam scans (#410): TIGRE's
+  weights and scaling, on by default as in TIGRE's own `fdk` (fan beam, TIGRE
+  backend, angles covering less than a full circle: `is_short_scan`);
+  `parker=False` turns them off, a number sets the smoothing parameter q of
+  Wesarg et al. **Changes FDK on limited-angle fan-beam problems** (LIDC-IDRI
+  limited angle, 2DeteCT's limited-angle experiments; TIGRE warns there that
+  the scan is shorter than pi plus the fan angle). The 2DeteCT paper script's
+  FBP keeps them off, as the paper's.
 
 - **TIGRE is LION's CT backend** (3.3.2 or later; LION installs 3.3.3 from
   TIGRE's prebuilt wheels on Linux x86-64 and ARM64, and Windows x86-64): projection,

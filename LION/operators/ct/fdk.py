@@ -20,7 +20,7 @@ def fdk(
     sino: torch.Tensor,
     op: Operator | Geometry,
     clip: bool = True,
-    parker: bool | float = False,
+    parker: bool | float | None = None,
 ) -> torch.Tensor:
     """FDK (fan or cone beam) or FBP (parallel beam) reconstruction of
     ``sino``: batched (B, C, angles, detectors) or one (C, angles, detectors)
@@ -31,7 +31,9 @@ def fdk(
     shorter than a full circle, so that rays measured twice count once
     (Parker, 1982; Wesarg, Ebert and Bortfeld, 2002, whose smoothing parameter
     ``q`` a number sets: True is q = 1). TIGRE's, with the TIGRE backend.
-    Off by default (TIGRE's own ``fdk`` turns them on for short scans).
+    None (default): as TIGRE's own ``fdk``, on for fan-beam scans shorter
+    than a full circle (``is_short_scan``) with the TIGRE backend, off
+    otherwise.
 
     Differentiable with respect to ``sino`` when ``op`` is (``op.autograd()``),
     e.g. FDK inside a network trained end to end: the backprojection then goes
@@ -78,6 +80,8 @@ def _fdk_sample(op, y: torch.Tensor, parker: bool | float) -> torch.Tensor:
         weight = dsd / torch.sqrt(dsd**2 + v[:, None] ** 2 + u[None, :] ** 2)
         y = y * weight[:, None, :].to(y.dtype)
         scale = (dsd / dso) / (4 * du)
+        if parker is None:  # as TIGRE's fdk: on for short scans
+            parker = is_short_scan(geometry.angles)
         if parker:
             angles = np.asarray(geometry.angles, dtype=float)
             w = _parker_weights(angles, n_u, du, dsd, float(parker))
@@ -89,6 +93,17 @@ def _fdk_sample(op, y: torch.Tensor, parker: bool | float) -> torch.Tensor:
         scale = 1 / (4 * du)
     y = _filter_projections(y, scale * angular_weight).to(torch.float32)
     return _tigre.Atb(op, y, "FDK")
+
+
+def is_short_scan(angles) -> bool:
+    """Whether ``angles`` cover less than a full circle: their range is
+    shorter than 2 pi by more than 1.5 angular steps (TIGRE's and MATLAB's
+    rule, so a full circle without its end point is not short)."""
+    angles = np.asarray(angles, dtype=float)
+    if angles.size < 2:
+        return True
+    step = float(np.max(np.abs(np.diff(angles))))
+    return float(np.max(angles) - np.min(angles)) < 2 * np.pi - 1.5 * step
 
 
 def _parker_weights(angles, n_u: int, du: float, dsd: float, q: float) -> np.ndarray:
