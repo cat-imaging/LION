@@ -283,6 +283,30 @@ def _phantom(op):
     return x
 
 
+@pytest.mark.tigre
+def test_fdk_with_parker_weights_is_tigres():
+    """On a short fan-beam scan, FDK uses Parker weights by default, as
+    TIGRE's own fdk: it is TIGRE's fdk, and nearer the image than without."""
+    geometry = small_geometry("fan", n=64, n_detectors=96)
+    du, dsd = geometry.detector_size[1] / 96, float(geometry.dsd)
+    delta = np.arctan((96 / 2 - 0.5) * du / dsd)  # half the fan angle
+    geometry.angles = np.linspace(0, np.pi + 2 * delta + 0.2, 120)
+    op = CTProjectionOp(geometry)
+    x = _phantom(op)
+    sino = op(x)
+
+    with_parker = fdk(sino, op, clip=False)  # on by default for a short scan
+    torch.testing.assert_close(with_parker, fdk(sino, op, clip=False, parker=True))
+    tigre_own = tigre_algorithm("fdk", sino, op)
+    assert torch.linalg.norm(tigre_own - with_parker) < 1e-3 * torch.linalg.norm(
+        with_parker
+    )
+    without = fdk(sino, op, clip=False, parker=False)
+    assert torch.linalg.norm(with_parker - x) < torch.linalg.norm(without - x)
+    with pytest.raises(ValueError, match="fan-beam"):
+        fdk(sino, CTProjectionOp(small_geometry("parallel")), parker=True)
+
+
 @pytest.mark.tomosipo
 @pytest.mark.parametrize("mode", ["fan", "parallel"])
 def test_sirt_tv_min_and_nag_ls_match_ts_algorithms(mode, monkeypatch):

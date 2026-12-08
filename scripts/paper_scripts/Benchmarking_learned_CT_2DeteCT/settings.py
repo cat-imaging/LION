@@ -148,8 +148,9 @@ def classical_methods(experiment_name, chp_weights=False):
     ("ChP (chp.py 1)", ...)."""
     methods = {
         # FDK (ts_algorithms' with tomosipo, TIGRE's with TIGRE), without
-        # setting negative values to zero
-        "FBP": functools.partial(fdk, clip=False),
+        # setting negative values to zero, and without Parker weights, as the
+        # paper's (ts_algorithms' has none)
+        "FBP": functools.partial(fdk, clip=False, parker=False),
         "AGD": agd,
         "ChP": functools.partial(tv_min, lam=TV_WEIGHTS[experiment_name], verbose=0),
     }
