@@ -173,7 +173,7 @@ class LG(LIONmodel):
 
         for i in range(self.n_iters):
             conv = getattr(self, f"{i}_conv")
-            gradients = [self.step_size[i] * self.AT(x - self.A(f))]
+            gradients = [self.step_size[i] * self.op.adjoint(x - self.op(f))]
             if self.tv:
                 gradients.append(self.tv_step_size[i] * self.gradientTVnorm2D(f))
             output = conv(torch.cat([f, s, *gradients], dim=1))

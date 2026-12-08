@@ -58,14 +58,22 @@ def tomosipo_operator(geometry):
     return ts.operator(vg, pg)
 
 
-def to_autograd(op):
-    """tomosipo's ``to_autograd`` versions of ``op``'s projection and
-    backprojection, on batches."""
-    ts = import_optional("tomosipo.torch_support", "CTProjectionOp.autograd", _MISSING)
-    return (
-        ts.to_autograd(op._ts, num_extra_dims=1),
-        ts.to_autograd(op._ts.T, num_extra_dims=1),
-    )
+def project(op, x: torch.Tensor) -> torch.Tensor:
+    """``op``'s projection of ``x``, one image or a batch: through tomosipo's
+    ``to_autograd`` if ``op`` is differentiable."""
+    if not op.differentiable:
+        return op._ts._fp(x)
+    ts = import_optional("tomosipo.torch_support", "CTProjectionOp", _MISSING)
+    return ts.to_autograd(op._ts, num_extra_dims=x.dim() - 3)(x)
+
+
+def backproject(op, y: torch.Tensor) -> torch.Tensor:
+    """``op``'s backprojection of ``y``, one sinogram or a batch: through
+    tomosipo's ``to_autograd`` if ``op`` is differentiable."""
+    if not op.differentiable:
+        return op._ts._bp(y)
+    ts = import_optional("tomosipo.torch_support", "CTProjectionOp", _MISSING)
+    return ts.to_autograd(op._ts.T, num_extra_dims=y.dim() - 3)(y)
 
 
 def is_cone_beam(op) -> bool:
@@ -78,11 +86,12 @@ def is_cone_beam(op) -> bool:
 
 def fdk_sample(op, y: torch.Tensor) -> torch.Tensor:
     """ts_algorithms' FDK (fan beam) or FBP (parallel beam) of one
-    ``(C, angles, detectors)`` sinogram; if ``y`` needs gradients, the same
-    steps with tomosipo's autograd backprojection."""
+    ``(C, angles, detectors)`` sinogram; for a differentiable ``op``
+    (``op.autograd()``), the same steps with tomosipo's autograd
+    backprojection."""
     ts_algorithms = import_optional("ts_algorithms", "fdk", _MISSING)
     cone = is_cone_beam(op)
-    if not (torch.is_grad_enabled() and y.requires_grad):
+    if not op.differentiable:
         return ts_algorithms.fdk(op._ts, y) if cone else ts_algorithms.fbp(op._ts, y)
 
     # Same steps as ts_algorithms.fdk / fbp, with an autograd-aware backprojection.

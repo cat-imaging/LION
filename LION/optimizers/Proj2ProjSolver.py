@@ -54,7 +54,7 @@ class Proj2ProjSolver(LIONsolver):
         warn_if_not_mse(loss_fn, "Proj2ProjSolver")
 
         self.op_params = self.operator_params
-        self.projector, _ = self.op.autograd()
+        self.projector = self.op.autograd()
         self.global_step = 0
 
     def get_mask(self, shape, step):

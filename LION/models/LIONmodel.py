@@ -239,15 +239,15 @@ class LIONmodel(nn.Module, ABC):
     def _make_operator(self, autograd: bool = False):
         """Make the model's operator, ``self.op``, from its parameters. With
         ``autograd=True``, for models whose gradients go through the operator
-        (e.g. LPD), also ``self.A`` and ``self.AT``: the operator and its
-        adjoint as torch autograd functions (``Operator.autograd``). An
-        operator without them can't be used by such a model: it raises here."""
+        (e.g. LPD), it is differentiable (``Operator.autograd``): ``self.op(x)``
+        and ``self.op.adjoint(y)`` go through autograd. An operator that can't
+        be can't be used by such a model: it raises here."""
         if getattr(self, "operator_params", None) is None:
             raise AttributeError("Can't make operator without operator parameters.")
         self.op = self.operator_params.make_operator()
         if autograd:
             try:
-                self.A, self.AT = self.op.autograd()
+                self.op = self.op.autograd()
             except NotImplementedError as error:
                 raise NotImplementedError(
                     f"{type(self).__name__}'s gradients go through its operator: {error}"

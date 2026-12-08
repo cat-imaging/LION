@@ -211,18 +211,19 @@ def test_tigre_operator_in_lion_layout(stand_in_tigre, mode):
     )
 
     # batches through autograd, with the adjoint as gradient
-    A, AT = op.autograd()
+    A = op.autograd()
     xb = torch.rand(3, *op.domain_shape, requires_grad=True)
     yb = A(xb)
     assert yb.shape == (3, *op.range_shape)
     weights = torch.rand_like(yb)
     (yb * weights).sum().backward()
-    assert torch.allclose(xb.grad, AT(weights), rtol=1e-4, atol=1e-4)
+    assert torch.allclose(xb.grad, A.adjoint(weights), rtol=1e-4, atol=1e-4)
+    assert not op(xb).requires_grad  # the operator itself builds no graph
 
     recon = fdk(yb.detach(), op, clip=False)
     assert recon.shape == xb.shape
     sino = yb.detach().requires_grad_()
-    fdk(sino, op).sum().backward()  # sino needs gradients
+    fdk(sino, A).sum().backward()  # through autograd with A
     assert sino.grad.shape == sino.shape
 
 

@@ -406,7 +406,7 @@ class TDV(LIONmodel):
                 )
             else:
                 grad_R = self.regulariser.grad(x)
-            data_grad = self.AT(self.A(x) - g)
+            data_grad = self.op.adjoint(self.op(x) - g)
             x = (
                 x
                 - tau * grad_R

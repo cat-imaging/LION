@@ -146,7 +146,9 @@ class DeepFBPNetwork(LIONmodel):
         # Tomosipo normalization map (1s projection)
         sinogram_ones = torch.ones((1, 1, self.num_angles_, self.num_detectors))
         self.register_buffer(
-            "tomosipo_normalizer", self.AT(sinogram_ones) + 1e-6, persistent=False
+            "tomosipo_normalizer",
+            self.op.adjoint(sinogram_ones) + 1e-6,
+            persistent=False,
         )  # Avoid division by zero in normalization
 
         # Denoising blocks
@@ -216,7 +218,7 @@ class DeepFBPNetwork(LIONmodel):
         x = x.view(-1, self.num_angles_, self.num_detectors).unsqueeze(1)
 
         # Differentiable backprojection
-        img = self.AT(x)
+        img = self.op.adjoint(x)
 
         # normlise images
         if self.model_parameters.normalizer == True:

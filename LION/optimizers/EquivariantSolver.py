@@ -81,8 +81,8 @@ class EquivariantSolver(LIONsolver):
         )
         self.transformation_group = self.solver_params.transformation_group
         self.alpha = self.solver_params.equivariance_strength
-        # the operator and its adjoint as torch autograd functions
-        self.A, _ = self.op.autograd()
+        # the differentiable operator
+        self.A = self.op.autograd()
 
     @staticmethod
     def rotation_group(cardinality: int) -> RotationGroup:
@@ -117,7 +117,7 @@ class EquivariantSolver(LIONsolver):
         if needs_image:
             # differentiable: the gradient also flows through the network's
             # input here, as in the EI paper (and deepinv's EILoss)
-            recon2 = self.model(fdk(self.A(transformed_recon1), self.op))
+            recon2 = self.model(fdk(self.A(transformed_recon1), self.A))
         else:
             recon2 = self.model(self.A(transformed_recon1))
 

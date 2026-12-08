@@ -7,7 +7,8 @@
 """The TIGRE backend of ``CTProjectionOp`` (LION's default): LION's geometry
 as TIGRE's, and its projection and backprojection in LION's layout through
 TIGRE's PyTorch bindings (``tigre.utilities.pytorch_bindings``): ``Ax`` and
-``Atb``, and ``to_autograd`` for their autograd functions.
+``Atb``, through the bindings' autograd functions for a differentiable
+operator (``op.autograd()``).
 
 LION's geometry is TIGRE's: the same angles, positions and directions, so
 nothing is converted but the layout. An image is ``(z, y, x)`` in both; a
@@ -152,35 +153,19 @@ def _tigre_sinogram(y: torch.Tensor) -> torch.Tensor:
 
 def Ax(op, x: torch.Tensor) -> torch.Tensor:
     """The projections, ``(..., v, angles, u)``, of the image(s) ``x``,
-    ``(..., z, y, x)``: TIGRE's ``Ax``, without autograd."""
-    sino = _bindings().AXFunction.forward(_image(x), *_arguments(op), "matched")
-    return sino.transpose(-3, -2)
+    ``(..., z, y, x)``: TIGRE's ``Ax``, through its autograd function if
+    ``op`` is differentiable (``op.autograd()``), else without autograd."""
+    AX = _bindings().AXFunction
+    project = AX.apply if op.differentiable else AX.forward
+    return project(_image(x), *_arguments(op), "matched").transpose(-3, -2)
 
 
 def Atb(op, y: torch.Tensor, backprojection_type: str = "matched") -> torch.Tensor:
     """The backprojection, ``(..., z, y, x)``, of the projections ``y``,
-    ``(..., v, angles, u)``: TIGRE's ``Atb``, without autograd.
-    ``backprojection_type``: TIGRE's weights, "matched" (the operator's
-    adjoint) or "FDK" (FDK's, and TIGRE's FBP's)."""
-    bindings = _bindings()
-    return bindings.ATBFunction.forward(
-        _tigre_sinogram(y), *_arguments(op), backprojection_type
-    )
-
-
-def to_autograd(op, backprojection_type: str = "matched"):
-    """``op``'s projection and backprojection as autograd functions, ``(A,
-    AT)``, as tomosipo's ``to_autograd``: TIGRE's ``AXFunction`` and
-    ``ATBFunction``, whose gradients are each other."""
-    bindings = _bindings()
-
-    def A(x):
-        sino = bindings.AXFunction.apply(_image(x), *_arguments(op), "matched")
-        return sino.transpose(-3, -2)
-
-    def AT(y):
-        return bindings.ATBFunction.apply(
-            _tigre_sinogram(y), *_arguments(op), backprojection_type
-        )
-
-    return A, AT
+    ``(..., v, angles, u)``: TIGRE's ``Atb``, through its autograd function if
+    ``op`` is differentiable, else without autograd. ``backprojection_type``:
+    TIGRE's weights, "matched" (the operator's adjoint) or "FDK" (FDK's, and
+    TIGRE's FBP's)."""
+    ATB = _bindings().ATBFunction
+    backproject = ATB.apply if op.differentiable else ATB.forward
+    return backproject(_tigre_sinogram(y), *_arguments(op), backprojection_type)
