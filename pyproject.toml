@@ -29,17 +29,6 @@ requires-python = ">=3.11, <3.15"  # 3.11-3.14: the Pythons TIGRE has wheels for
 license = { file = "LICENSE.txt" }
 dynamic = ["version"]
 dependencies = [
-    # IMPORTANT: astra-toolbox needs to be installed with conda first!
-    # While astra-tool is available on pip, it is recommended to install it via conda due to better compatibility with CUDA and system libraries.
-    # Installing from pip requires the user to explicitly set up the CUDA runtime libraries which makes cross-platform installation more difficult.
-    # tomosipo supports numpy 2.x starting from 0.7.0 (not available on conda yet)
-    "tomosipo @ git+https://github.com/ahendriksen/tomosipo.git@v0.7.0",  # will include pytorch 2.4.1? But the actual torch installed is the latest 2.9.0
-    # Note: in tomosipo's setup.py, the requirements are 'astra-toolbox>=2.0,!=2.3.0', 'numpy>=1.21'
-
-    "ts_algorithms @ git+https://github.com/ahendriksen/ts_algorithms.git",  # release v0.1.0 is missing `nag_ls` so we install the latest version directly from main branch.
-    # Note: ts_algorithms doesn't specify any requirements in its setup.py so we need to make sure the dependencies are installed ourselves.
-    # The main dependency is tomosipo which in turns depends on astra-toolbox.
-
     # TIGRE, LION's default CT backend (LION/operators/ct/_tigre.py: TIGRE_VERSION).
     # Not on PyPI (`pip install tigre` is another package): TIGRE's own prebuilt
     # wheels from its GitHub releases, which bundle the CUDA runtime (no CUDA
@@ -102,6 +91,14 @@ standalone = [
     "tifffile",  # imageio reads the TIFF files of 2DeteCT and walnuts with it
     "torch>=2.6",  # LION loads model files with weights_only=True, unsafe before 2.6 (CVE-2025-32434)
     "torchvision",  # not imported by LION, but required by mrpro and spyrit
+]
+# The optional tomosipo CT backend (CTProjectionOp(..., backend="tomosipo")):
+# tomosipo and ts_algorithms, which LION doesn't maintain. They need ASTRA
+# (astra-toolbox), from conda first (README), and pip <= 25.2 (pip 25.3 dropped
+# the `setup.py install` they use).
+tomosipo = [
+    "tomosipo @ git+https://github.com/ahendriksen/tomosipo.git@v0.7.0",  # 0.7.0: numpy 2
+    "ts_algorithms @ git+https://github.com/ahendriksen/ts_algorithms.git",  # main: v0.1.0 has no nag_ls
 ]
 # Used by some example scripts only (scripts/example_scripts)
 examples = [

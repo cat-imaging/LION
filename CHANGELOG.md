@@ -105,6 +105,13 @@ with 0.2.0 don't load.
 
 ### Changed
 
+- **tomosipo is optional**: tomosipo, ts_algorithms and astra-toolbox are no
+  longer installed with LION (nor in `env_base.yml`); the `[tomosipo]` extra
+  installs them, after astra-toolbox from conda (README, "Optional: the
+  tomosipo/ASTRA backend"). LION doesn't maintain them. `CTProjectionOp` no
+  longer passes unknown attributes on to tomosipo's operator (`op.T`): use
+  `op.adjoint`, or `op._ts` for tomosipo's.
+
 - **`op.autograd()` returns an operator**, with the same API (`op(x)`,
   `op.adjoint(y)`) and differentiable calls, instead of the pair of functions
   `(A, AT)`. Models that differentiate through their operator

@@ -27,12 +27,6 @@ from LION.operators.ct.ct_utils import (
 )
 from pytests.helpers import dotproduct_adjointness_test
 
-try:
-    from tomosipo.torch_support import to_autograd
-except Exception:  # the tests using it are skipped by the marker in that case
-    to_autograd = None
-
-
 # --------------------------------------------------------------------------
 # Noise
 
@@ -150,30 +144,6 @@ HU = [-1000, -950, -800, -750, -400, -150, -50, 0, 100, 150, 200, 300, 500]
 # CTProjectionOp
 
 
-@pytest.mark.tomosipo
-def test_ct_autograd_op_forward_and_backward():
-    """Check that to_autograd wraps the CT operator correctly and supports backprop."""
-    geometry = Geometry.default_parameters()
-    operator = CTProjectionOp(geometry, backend="tomosipo")
-    autograd_operator = to_autograd(operator)
-
-    torch.manual_seed(0)
-    input_tensor = torch.randn(*geometry.image_shape, requires_grad=True)
-
-    output_tensor = autograd_operator(input_tensor)
-
-    assert isinstance(output_tensor, torch.Tensor)
-    assert output_tensor.requires_grad
-    assert input_tensor.grad is None
-
-    output_tensor.mean().backward()
-
-    assert input_tensor.grad is not None
-    assert isinstance(input_tensor.grad, torch.Tensor)
-    assert input_tensor.grad.shape == input_tensor.shape
-    assert torch.isfinite(input_tensor.grad).all()
-
-
 BACKENDS = [
     pytest.param("tigre", marks=pytest.mark.tigre),
     pytest.param("tomosipo", marks=pytest.mark.tomosipo),
@@ -289,9 +259,9 @@ def test_differentiable_matches_default(geometry):
     with torch.no_grad():
         z = y[0].detach()
         if is_cone_beam(op):
-            z = fdk_weigh_projections(op, z, overwrite_y=False)
+            z = fdk_weigh_projections(op._ts, z, overwrite_y=False)
         z = filter_sino(z, overwrite_y=False)  # F(W(y))
-        Bz = op.T(z)
+        Bz = op.adjoint(z)
         Ax = op(x[0])
     # the constant, and a check that fdk is c * B(F(W(y)))
     c = torch.sum(Ly[0].detach() * Bz) / torch.sum(Bz * Bz)

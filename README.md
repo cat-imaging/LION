@@ -50,13 +50,23 @@ Everything compiled, torch included, comes from conda (`env_base.yml`), so all o
 pip install "tigre @ git+https://github.com/CERN/TIGRE.git@v3.3.3"
 ```
 
-tomosipo (with ASTRA) is the other backend, chosen per geometry or operator:
+Records say which backend made a result, and loading uses it again. TIGRE's own algorithms run on LION's data with `tigre_algorithm`, e.g. `tigre_algorithm("ossart", sino, geometry, niter=50)` (from `LION.operators.ct`).
+
+### Optional: the tomosipo/ASTRA backend
+
+LION can also compute CT projections with [tomosipo](https://github.com/ahendriksen/tomosipo) and [ASTRA](https://github.com/astra-toolbox/astra-toolbox), e.g. to reproduce results made with LION 0.2 (which used them). They are not installed by default, and LION doesn't maintain them: tomosipo and ts_algorithms have had no release for a while, so this backend may break with newer packages, and TIGRE is the one LION is tested and developed with. To install it, in LION's environment:
+
+```bash
+conda install -c astra-toolbox -c conda-forge "astra-toolbox>=2.3.1"   # Linux and Windows x86-64 only
+pip install "pip<=25.2"   # tomosipo and ts_algorithms use `setup.py install`, which pip 25.3 dropped
+pip install ".[tomosipo]"
+```
+
+Then choose it per geometry or operator:
 
 ```python
 geometry.backend = "tomosipo"   # "tigre" by default; or CTProjectionOp(geometry, backend="tomosipo")
 ```
-
-Records say which backend made a result, and loading uses it again. TIGRE's own algorithms run on LION's data with `tigre_algorithm`, e.g. `tigre_algorithm("ossart", sino, geometry, niter=50)` (from `LION.operators.ct`).
 
 To develop LION, install it editable with the development tools, and the pre-commit hooks (Black formatting):
 
@@ -147,7 +157,7 @@ So a CT model is made from its geometry, e.g. `LPD(geometry)`, and a solver take
 
 ## Contributing
 
-Read the [developer guide](https://cambridgecia.github.io/LION/developers.html) for how LION is built and what a new model, solver or operator needs, and the [contributor guide](contributor-guide.md) for the conventions the code follows. Run the tests with `pytest pytests/`; tests that need CUDA, tomosipo/ASTRA or TIGRE are skipped on machines without them, and the same tests run on every pull request.
+Read the [developer guide](https://cambridgecia.github.io/LION/developers.html) for how LION is built and what a new model, solver or operator needs, and the [contributor guide](contributor-guide.md) for the conventions the code follows. Run the tests with `pytest pytests/`; tests that need CUDA, tomosipo/ASTRA (`.[tomosipo]`) or TIGRE are skipped on machines without them, and the same tests run on every pull request.
 
 ## Citing LION
 
@@ -166,7 +176,7 @@ GitHub's "Cite this repository" button gives the same, from `CITATION.cff`.
 
 ## Licence
 
-LION is released under the GNU General Public License v3 (GPL-3), see [LICENSE.txt](LICENSE.txt). It has to be: its CT backend, [ASTRA](https://github.com/astra-toolbox/astra-toolbox) and [tomosipo](https://github.com/ahendriksen/tomosipo), are GPL-3.
+LION is released under the GNU General Public License v3 (GPL-3), see [LICENSE.txt](LICENSE.txt). Its optional tomosipo backend, [ASTRA](https://github.com/astra-toolbox/astra-toolbox) and [tomosipo](https://github.com/ahendriksen/tomosipo), is GPL-3 too.
 
 ## Contributors
 
