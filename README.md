@@ -44,6 +44,20 @@ Everything compiled, torch included, comes from conda (`env_base.yml`), so all o
 - **CUDA version**: set by `cuda-version` in `env_base.yml` (12.9). Any CUDA 12 driver runs it (`nvidia-smi` shows the driver's CUDA version).
 - **No GPU on the machine where you create the environment** (e.g. a login node): conda cannot see a CUDA driver and refuses `pytorch-gpu`. Tell it which CUDA to assume: `CONDA_OVERRIDE_CUDA=12.9 conda env create --file=env_base.yml --name=lion`.
 
+**CT backends.** LION computes CT projections with [TIGRE](https://github.com/CERN/TIGRE) (3.3.3), which `pip install .` installs on Linux (x86-64, and ARM64 such as Grace Hopper) and Windows x86-64 from TIGRE's prebuilt wheels: they include the CUDA runtime, so an NVIDIA driver is all they need. Elsewhere, build TIGRE from source with the CUDA toolkit (`nvcc`); it isn't on PyPI (`pip install tigre` installs another package):
+
+```bash
+pip install "tigre @ git+https://github.com/CERN/TIGRE.git@v3.3.3"
+```
+
+tomosipo (with ASTRA) is the other backend, chosen per geometry or operator:
+
+```python
+geometry.backend = "tomosipo"   # "tigre" by default; or CTProjectionOp(geometry, backend="tomosipo")
+```
+
+Records say which backend made a result, and loading uses it again. TIGRE's own algorithms run on LION's data with `tigre_algorithm`, e.g. `tigre_algorithm("ossart", sino, geometry, niter=50)` (from `LION.operators.ct`).
+
 To develop LION, install it editable with the development tools, and the pre-commit hooks (Black formatting):
 
 ```bash
@@ -133,7 +147,7 @@ So a CT model is made from its geometry, e.g. `LPD(geometry)`, and a solver take
 
 ## Contributing
 
-Read the [developer guide](https://cambridgecia.github.io/LION/developers.html) for how LION is built and what a new model, solver or operator needs, and the [contributor guide](contributor-guide.md) for the conventions the code follows. Run the tests with `pytest pytests/`; tests that need CUDA or tomosipo/ASTRA are skipped on machines without them, and the same tests run on every pull request.
+Read the [developer guide](https://cambridgecia.github.io/LION/developers.html) for how LION is built and what a new model, solver or operator needs, and the [contributor guide](contributor-guide.md) for the conventions the code follows. Run the tests with `pytest pytests/`; tests that need CUDA, tomosipo/ASTRA or TIGRE are skipped on machines without them, and the same tests run on every pull request.
 
 ## Citing LION
 

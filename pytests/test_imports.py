@@ -5,7 +5,8 @@
 # Author  : Ander Biguri
 # =============================================================================
 """LION's core (operators, classical algorithms, models, solvers base) must import
-without tomosipo/astra, so the pure-torch parts can be used on any machine.
+without the CT backends (TIGRE, tomosipo/astra), so the pure-torch parts can be
+used on any machine.
 Importing must also not touch CUDA (checked by making every CUDA query fail),
 nor need LION_DATA_PATH (it is unset), nor load matplotlib or the optional
 backends; a missing backend says what is missing when it is needed.
@@ -53,27 +54,29 @@ MODULES = [
 CALLS = {
     "from LION.operators.ct import fdk; fdk(torch.zeros(1, 2, 3), Geometry.default_parameters())": "CT backend",
     "from LION.operators.ct import sirt; sirt(torch.zeros(1, 2, 3), Geometry.default_parameters(), 2)": "CT backend",
-    "from LION.operators.ct import CTProjectionOp; CTProjectionOp(Geometry.default_parameters())": "CT backend",
-    "from LION.utils.mrpro_import import import_mrpro; import_mrpro('mrpro', 'MrproLinearOp')": "MRI backend (mrpro)",
+    "from LION.operators.ct import CTProjectionOp; CTProjectionOp(Geometry.default_parameters())": "TIGRE CT backend",
+    "from LION.operators.ct import CTProjectionOp; CTProjectionOp(Geometry.default_parameters(), backend='tomosipo')": "tomosipo CT backend",
+    "from LION.operators.Operator import _mrpro_linear_op; _mrpro_linear_op()": "MRI backend (mrpro)",
     "from LION.operators.pcm.WalshHadamard2D import fwht; fwht(torch.zeros(4))": "spyrit",
 }
 
 # Setting a sys.modules entry to None makes any later import of it fail.
-NO_TOMOSIPO = """
+NO_BACKENDS = """
 import json, sys, traceback
-for name in ("tomosipo", "tomosipo.torch_support", "ts_algorithms", "astra",
-             "mrpro", "spyrit"):
+for name in ("tigre", "tigre.utilities", "tigre.utilities.geometry",
+             "tigre.utilities.pytorch_bindings", "tomosipo",
+             "tomosipo.torch_support", "ts_algorithms", "astra", "mrpro", "spyrit"):
     sys.modules[name] = None
 import torch
 """
 
 
 def run_isolated(code):
-    """Run code in a fresh interpreter without tomosipo, the optional backends
+    """Run code in a fresh interpreter without the CT backends, the optional ones
     and LION_DATA_PATH; return what it prints as JSON."""
     environment = {k: v for k, v in os.environ.items() if k != "LION_DATA_PATH"}
     result = subprocess.run(
-        [sys.executable, "-c", NO_TOMOSIPO + textwrap.dedent(code)],
+        [sys.executable, "-c", NO_BACKENDS + textwrap.dedent(code)],
         capture_output=True,
         text=True,
         check=False,
@@ -105,7 +108,8 @@ def import_errors():
 
 @pytest.fixture(scope="module")
 def missing_backend_errors():
-    """{call: ImportError message or None} for CT functions called without tomosipo."""
+    """{call: ImportError message or None} for CT functions called without the
+    CT backends."""
     return run_isolated(
         f"""
         from LION.operators.ct.ct_geometry import Geometry
@@ -121,7 +125,7 @@ def missing_backend_errors():
     )
 
 
-def test_imports_without_tomosipo(import_errors):
+def test_imports_without_ct_backends(import_errors):
     failed = {module: error for module, error in import_errors.items() if error}
     assert failed == {}, "\n".join(failed.values())
 

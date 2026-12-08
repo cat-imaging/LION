@@ -116,7 +116,15 @@ class OperatorParameters(LIONParameter):
     wherever LION asks for ``operator_params``, a CT user gives their geometry.
 
     Components that need an operator take its parameters (``operator_params``)
-    and call ``make_operator()``, so they work with any kind of operator."""
+    and call ``make_operator()``, so they work with any kind of operator.
+
+    A kind whose operator can be computed by different libraries (for CT,
+    TIGRE or tomosipo) has a ``backend`` parameter, saved with the others, so
+    records say which one made a result and the operator is made with it again
+    when they are loaded."""
+
+    #: The library that computes the operator, for kinds that have several.
+    backend = None
 
     def make_operator(self):
         """The operator these parameters describe."""

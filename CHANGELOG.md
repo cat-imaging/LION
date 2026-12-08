@@ -16,6 +16,35 @@ with 0.2.0 don't load.
 
 ### Added
 
+- **TIGRE is LION's CT backend** (3.3.2 or later; LION installs 3.3.3 from
+  TIGRE's prebuilt wheels on Linux x86-64 and ARM64, and Windows x86-64): projection,
+  backprojection, autograd (TIGRE's PyTorch bindings) and FDK, on the
+  tensors' GPU. tomosipo is the other backend, chosen per geometry
+  (`geometry.backend = "tomosipo"`) or operator
+  (`CTProjectionOp(geometry, backend="tomosipo")`); the backend is saved with
+  the geometry, so records say which one made a result, and loading uses it
+  again. `Operator.backend` says which library computes an operator.
+  `LION.operators.ct.tigre_algorithm` runs any of TIGRE's algorithms
+  (`tigre.algorithms`) on LION's sinograms and geometry.
+- **SIRT, TV-min and NAG-LS in torch, on the CT operator**: ts_algorithms'
+  `sirt`, `tv_min2d` and `nag_ls` (new in LION: `LION.operators.ct.nag_ls`,
+  least squares by Nesterov's accelerated gradient), step for step, now for
+  any backend, on the sinogram's device. TV-min divides the operator by
+  `power_method`'s norm, and NAG-LS takes its step from its square (as
+  FISTA): within 0.3% of ts_algorithms' estimates. NAG-LS starts from
+  `x_init` when given (ts_algorithms' ignored it).
+- **LION runs on Python 3.11 to 3.14** (it needed 3.10 to 3.12): TIGRE's
+  wheels cover 3.11-3.14 (3.10 reached its end of life in October 2026);
+  LION installs numpy 2 (`numpy>=2,<2.5`, now a core dependency: LION
+  imports it); nothing needs numpy 1.x any more (tomosipo 0.7 supports it).
+- **LION's CT geometry follows TIGRE's conventions**, whatever the backend:
+  at angle 0 the source is on +x (it was tomosipo's -y), counter-clockwise;
+  tomosipo's operator gets the angles + pi/2. The same angles now describe
+  views a quarter turn earlier: full scans give the same images, simulated
+  sinograms start a quarter turn later, and the limited-angle presets cover
+  an arc rotated by 90 degrees. 2DeteCT's angles are converted
+  (`-linspace + pi/2`, was `+ pi`), so its sinograms and reconstructions
+  don't change.
 - **Records** (`metadata.md`; #271–#298, #311, #312):
   - every saved model is a spec (the call that makes it again), read with
     torch's safe loader;
@@ -76,6 +105,34 @@ with 0.2.0 don't load.
 
 ### Changed
 
+- **`power_method` estimates the norm gradient methods see**: the square root
+  of the largest eigenvalue of `op.adjoint` after `op` (it returned
+  `||op.adjoint(u)||`, which is that only with an exact adjoint), and stops
+  once its estimate changes by less than `tol` (10-11 iterations on CT). With
+  an exact adjoint nothing changes; with CT's backprojections, the step sizes
+  and scales from it (FISTA, NAG-LS, LG, LPD, PnP, TV-min, `DebiasOp`) change:
+  LIDC-IDRI's preset -6% (TIGRE) or -5% (tomosipo), `Geometry.default_parameters`
+  -2%, 2DeteCT +3%. Its square now matches ts_algorithms' eigenvalue
+  estimates to 0.3%.
+- **CT operators are TIGRE's unless a geometry says otherwise** (they were
+  tomosipo's). On LION's geometries, TIGRE's projections are within 0.1% of
+  tomosipo's, its backprojections within 1.5-1.7% (2DeteCT: 0.3%) and its
+  FDK within 1e-4, and it is about 3 times faster (LPD's training step: 249
+  to 137 ms on an RTX 4070). Models that use the adjoint (LPD, LG) train
+  slightly differently. The 2DeteCT loader's own reconstructions
+  (`do_recon`) are LION's NAG-LS and FDK with the dataset's operator (they
+  were ts_algorithms', with tomosipo), on the dataset's device, NAG-LS's step
+  computed once per dataset rather than per slice.
+- **The simulated fan-beam geometries' detector rows are as high as the
+  image's slice magnified to the detector** (`Geometry.default_parameters`
+  and its sparse presets: 1.07 mm, was 1 mm; `LIDC_IDRI.default_geometry`:
+  1.78 mm, was 1 mm). Projections, simulated data and FDK don't change; the
+  backprojection (the operator's adjoint) is divided by the row height: 0.935
+  times what it was for `Geometry.default_parameters`, 0.56 times for
+  LIDC-IDRI's experiments, and closer to the projection's adjoint. Models and
+  methods that use it (LPD, LG, PnP, AR's `estimate_alpha`, ...) give
+  different results; on the demos with LIDC-IDRI, PnP-ADMM and AR gained
+  0.5-1.3 dB.
 - One interface for each kind of piece: models take the operator's
   parameters first (#340); solvers take one argument order (#341); metrics
   take `(x, target, reduce, batched, data_range)` (#220, #261); `verbose` 0,
@@ -123,6 +180,15 @@ patients left out (#249), validation keeping the best model for scores
   paper's data are a paper script), the LUNA16 code (#301), the hackathon
   scripts (#310), `setup.py` (#306), `Geometry.default_geo` (#351), the
   empty `LION.models.fully_learned`.
+- `fdk`'s `differentiable` parameter: `fdk` is differentiable whenever its
+  sinogram needs gradients (`requires_grad`, with gradients enabled), and
+  builds no autograd graph otherwise.
+- `LION/utils/tigre_import.py`, `tomosipo_import.py`, `mrpro_import.py` and
+  `spyrit_import.py`: one `import_optional(module, feature, missing)`
+  (`LION/utils/optional_import.py`), with each library's install message next
+  to the code that uses it.
+- `LION/operators/ct/_batching.py`: each reconstruction loops over its
+  samples itself.
 
 ## 0.2.0 (30 March 2026)
 

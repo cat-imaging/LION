@@ -157,6 +157,19 @@ def test_operator_norm():
     op_norm_computed = power_method(MatrixOperatorTorch(A))
     torch.testing.assert_close(op_norm_computed, op_norm_expected, atol=1e-6, rtol=1e-6)
 
+    # With an approximate adjoint B, the norm gradient methods see: the square
+    # root of B A's largest eigenvalue (here B = c A^T: sqrt(c) ||A||)
+    class ScaledAdjoint(MatrixOperatorTorch):
+        def adjoint(self, y):
+            return 0.5 * super().adjoint(y)
+
+    torch.testing.assert_close(
+        power_method(ScaledAdjoint(A)),
+        op_norm_expected * 0.5**0.5,
+        atol=1e-5,
+        rtol=1e-5,
+    )
+
     # Photocurrent mapping with undersampling has norm N, whatever delta is.
     for delta in (1.0 / 4, 1.0 / 16):
         pcm_op_norm = power_method(pcm_op(delta))
@@ -184,8 +197,10 @@ def test_operator_norm():
 
 @pytest.mark.tomosipo
 def test_ct_operator_norm():
-    ct_op = Geometry.default_parameters().make_operator()
-    # the value computed (not checked otherwise)
+    geometry = Geometry.default_parameters()
+    geometry.backend = "tomosipo"
+    ct_op = geometry.make_operator()
+    # the value computed with tomosipo (not checked otherwise)
     torch.testing.assert_close(
-        power_method(ct_op).item(), 285.5718078613281, atol=1e-2, rtol=1e-2
+        power_method(ct_op).item(), 262.674, atol=1e-2, rtol=1e-2
     )

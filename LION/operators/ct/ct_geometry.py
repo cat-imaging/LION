@@ -15,10 +15,19 @@ import numpy as np
 
 from LION.utils.parameter import LIONParameter, OperatorParameters
 
+#: The libraries that can compute LION's CT operator: TIGRE (the default) and
+#: tomosipo (with astra).
+CT_BACKENDS = ("tigre", "tomosipo")
+
 # Each triple (shape, size, spacing) is fixed by any two of its values:
 # size = shape * spacing.
 IMAGE = ("image_shape", "image_size", "voxel_size")
 DETECTOR = ("detector_shape", "detector_size", "pixel_size")
+
+# The default fan beam's detector row: as high as the image's slice (300/512
+# mm) magnified to the detector (dsd/dso = 1050/575), so the row sees exactly
+# the slice.
+_DEFAULT_ROW_HEIGHT = 300 / 512 * 1050 / 575
 _TRIPLES = (IMAGE, DETECTOR)
 _TRIPLE_NAMES = set(IMAGE + DETECTOR)
 # Stored as numpy arrays, however they are given.
@@ -76,11 +85,25 @@ class Geometry(OperatorParameters):
     third one when it is read, so it is never out of date when the others
     change, e.g. ``geo = Geometry.default_parameters(); geo.image_shape = ...``.
 
+    **Conventions: TIGRE's**, whatever the backend (tomosipo's operator gets
+    them converted). Lengths in mm. The image is ``(z, y, x)``, centred at
+    ``image_pos`` (mm, also ``(z, y, x)``); the rotation axis is z. ``angles``
+    (radians): at angle 0 the source is on the +x axis, and the detector's
+    centre on -x; angles increase counter-clockwise. Sinograms are
+    ``(detector rows, angles, detector columns)``.
+
+    ``backend``: the library that computes its operator, "tigre" (the
+    default) or "tomosipo". It is saved with the geometry, so records say which
+    backend made a result and loading uses it again.
+
     ``check_geometry()`` checks that a geometry is complete and consistent. It
     runs when an operator is built from the geometry and when the geometry is
     saved. ``__init__`` only checks what is given at once (three values of a
     triple that disagree), because a geometry can be filled in afterwards.
     """
+
+    #: "tigre" or "tomosipo" (``CT_BACKENDS``); set by __init__.
+    backend = "tigre"
 
     def __init__(self, **kwargs):
         # __init__ also runs again on an existing geometry (load()):
@@ -99,6 +122,8 @@ class Geometry(OperatorParameters):
         self.dsd = kwargs.get("dsd", None)
 
         self.angles = kwargs.get("angles", None)
+
+        self.backend = kwargs.get("backend", "tigre")
 
         for triple in _TRIPLES:
             given = _triple_values(self, triple)
@@ -154,7 +179,8 @@ class Geometry(OperatorParameters):
         return super().serialize()
 
     def make_operator(self):
-        """The CT operator for this geometry (``CTProjectionOp``)."""
+        """The CT operator for this geometry (``CTProjectionOp``), computed by
+        its ``backend``."""
         from LION.operators.ct.CTProjectionOp import CTProjectionOp
 
         return CTProjectionOp(self)
@@ -191,7 +217,8 @@ class Geometry(OperatorParameters):
         again from the size and shape (with a warning if the stored one
         disagreed).
         """
-        names = ("mode", "image_pos", "dso", "dsd", "angles") + IMAGE + DETECTOR
+        names = ("mode", "image_pos", "dso", "dsd", "angles", "backend")
+        names += IMAGE + DETECTOR
         kwargs = {
             name: getattr(parameter, name) for name in names if hasattr(parameter, name)
         }
@@ -200,13 +227,14 @@ class Geometry(OperatorParameters):
     @staticmethod
     def default_parameters():
         """LION's default CT geometry: fan beam: source to centre 575 mm,
-        source to detector 1050 mm, a 900 x 1 mm detector, 512x512 images of
-        300 mm, 360 angles over 360 degrees."""
+        source to detector 1050 mm, 512x512 images of 300 mm, a detector of 900
+        1-mm pixels whose row is as high as the image's slice magnified to the
+        detector (1.07 mm), 360 angles over 360 degrees."""
         return Geometry(
             image_shape=[1, 512, 512],
             image_size=[300.0 / 512.0, 300, 300],
             detector_shape=[1, 900],
-            detector_size=[1, 900],
+            detector_size=[_DEFAULT_ROW_HEIGHT, 900],
             dso=575,
             dsd=1050,
             mode="fan",
@@ -220,7 +248,7 @@ class Geometry(OperatorParameters):
             image_shape=[1, 512, 512],
             image_size=[300 / 512, 300, 300],
             detector_shape=[1, 900],
-            detector_size=[1, 900],
+            detector_size=[_DEFAULT_ROW_HEIGHT, 900],
             dso=575,
             dsd=1050,
             mode="fan",
@@ -234,7 +262,7 @@ class Geometry(OperatorParameters):
             image_shape=[1, 512, 512],
             image_size=[300 / 512, 300, 300],
             detector_shape=[1, 900],
-            detector_size=[1, 900],
+            detector_size=[_DEFAULT_ROW_HEIGHT, 900],
             dso=575,
             dsd=1050,
             mode="fan",
@@ -299,6 +327,7 @@ class Geometry(OperatorParameters):
         string = []
         string.append("CT Geometry")
         string.append("CT type/mode = " + self.mode)
+        string.append("Backend = " + str(getattr(self, "backend", "tigre")))
         string.append("-----")
         string.append(
             "Distance from source to detector (DSD) = " + str(self.dsd) + " mm"
@@ -314,6 +343,15 @@ class Geometry(OperatorParameters):
         string.append("Image size = " + str(self.image_size) + " mm")
         string.append("Number of angles = " + str(self.angles.shape))
         return "\n".join(string)
+
+
+def check_ct_backend(backend: str) -> str:
+    """``backend``, or a ValueError if it isn't one of ``CT_BACKENDS``."""
+    if backend not in CT_BACKENDS:
+        raise ValueError(
+            f"CT backend {backend!r} not supported; it must be one of {CT_BACKENDS}"
+        )
+    return backend
 
 
 def _disagree_message(triple, given) -> str:
@@ -382,8 +420,10 @@ def check_geometry(geometry: Geometry) -> None:
       sizes and spacings positive;
     - ``image_pos`` is 3 finite numbers;
     - ``angles`` is a 1-D array of finite numbers;
-    - fan beam: ``dso`` and ``dsd`` are positive, with ``dsd >= dso``.
+    - fan beam: ``dso`` and ``dsd`` are positive, with ``dsd >= dso``;
+    - ``backend`` is one of ``CT_BACKENDS``.
     """
+
     if not isinstance(geometry, Geometry):
         raise ValueError(
             f"Expected a LION.operators.ct.ct_geometry.Geometry, got {type(geometry).__name__}"
@@ -448,6 +488,10 @@ def check_geometry(geometry: Geometry) -> None:
                 f"dsd ({float(geometry.dsd)}) must be at least dso "
                 f"({float(geometry.dso)}): the detector is beyond the centre"
             )
+
+    backend = getattr(geometry, "backend", "tigre")
+    if backend not in CT_BACKENDS:
+        problems.append(f"backend is {backend!r}; it must be one of {CT_BACKENDS}")
 
     if problems:
         raise ValueError("Invalid CT geometry:\n- " + "\n- ".join(problems))

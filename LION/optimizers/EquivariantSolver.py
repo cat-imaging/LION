@@ -117,9 +117,7 @@ class EquivariantSolver(LIONsolver):
         if needs_image:
             # differentiable: the gradient also flows through the network's
             # input here, as in the EI paper (and deepinv's EILoss)
-            recon2 = self.model(
-                fdk(self.A(transformed_recon1), self.op, differentiable=True)
-            )
+            recon2 = self.model(fdk(self.A(transformed_recon1), self.op))
         else:
             recon2 = self.model(self.A(transformed_recon1))
 

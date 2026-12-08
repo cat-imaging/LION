@@ -696,9 +696,9 @@ def test_equivariant_solver_gradient_goes_through_the_second_fdk(monkeypatch):
 
     calls = []
 
-    def fake_fdk(sino, op, differentiable=False):
-        calls.append(differentiable)
-        return sino if differentiable else sino.detach()
+    def fake_fdk(sino, op):
+        calls.append(sino.requires_grad)
+        return sino
 
     monkeypatch.setattr(Geometry, "make_operator", lambda self: IdentityStandIn())
     monkeypatch.setattr(ei, "fdk", fake_fdk)

@@ -25,7 +25,7 @@ description = "Tomographic tools for AI-driven reconstruction"
 authors = [{ name = "Ander Biguri", email = "ander.biguri@gmail.com" }]
 keywords = ["CT", "AI"]
 readme = "README.md"
-requires-python = ">=3.10, <3.13"  # 3.10+: LION uses `X | Y` types at runtime and dataclass(kw_only=...). <3.13: numpy 1.x might be needed
+requires-python = ">=3.11, <3.15"  # 3.11-3.14: the Pythons TIGRE has wheels for (3.10's end of life was Oct 2026); tested on CPU with 3.13 and 3.14 (numpy 2.4)
 license = { file = "LICENSE.txt" }
 dynamic = ["version"]
 dependencies = [
@@ -40,14 +40,38 @@ dependencies = [
     # Note: ts_algorithms doesn't specify any requirements in its setup.py so we need to make sure the dependencies are installed ourselves.
     # The main dependency is tomosipo which in turns depends on astra-toolbox.
 
+    # TIGRE, LION's default CT backend (LION/operators/ct/_tigre.py: TIGRE_VERSION).
+    # Not on PyPI (`pip install tigre` is another package): TIGRE's own prebuilt
+    # wheels from its GitHub releases, which bundle the CUDA runtime (no CUDA
+    # toolkit or compiler needed; an NVIDIA driver to run), for Linux x86-64 and
+    # ARM64 (Grace Hopper/Blackwell, not Jetson) and Windows x86-64. TIGRE also
+    # has Python 3.15 wheels; LION's numpy<2.5 and torchvision don't yet.
+    # Elsewhere (macOS) it isn't installed; it can be built from source with the
+    # CUDA toolkit: pip install "tigre @ git+https://github.com/CERN/TIGRE.git@v3.3.3"
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.11'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp311-cp311-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64' and python_version == '3.11'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp311-cp311-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.11'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.12'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64' and python_version == '3.12'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp312-cp312-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.12'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp313-cp313-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.13'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp313-cp313-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64' and python_version == '3.13'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp313-cp313-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.13'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp314-cp314-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.14'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp314-cp314-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64' and python_version == '3.14'",
+    "tigre @ https://github.com/CERN/TIGRE/releases/download/v3.3.3/tigre-3.3.3-cp314-cp314-win_amd64.whl ; sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.14'",
+
+    # Also in env_base.yml, so conda installs it rather than pip:
+    "numpy>=2,<2.5",  # numpy 2 (TIGRE's wheels are built with it); 2.5 and above break spgl1 0.0.3 (currently latest version)
+
     # The followings are currently set to prefer newer versions (make sure they don't conflict with the ones above)
     # Most libraries are installed by conda (env_base.yml), see #181. For a pip-only
     # install use the `standalone` extra below: pip install ".[standalone]"
     # Libraries that depend on torch are installed here, by pip, after torch (README):
     # from conda they would bring a second, CPU-only pytorch (and MKL) into the env.
-    "mrpro",  # MRI backend, imported on use (LION/utils/mrpro_import.py)
+    "mrpro",  # MRI backend, imported on use (import_optional, in LION/operators/Operator.py)
     "pylidc",  # LION/data_loaders/LIDC_IDRI/pre_process_lidc_idri.py
-    "spyrit",  # Fast Walsh-Hadamard Transform, imported on use (LION/utils/spyrit_import.py)
+    "spyrit",  # Fast Walsh-Hadamard Transform, imported on use (import_optional, in LION/operators/pcm/)
     "torchdiffeq",  # LION/models/post_processing/cFBPConvNet.py, iterative_unrolled/cLPD.py
     "tqdm",
     # Not dependencies since October 2026, as LION does not import them:
@@ -70,7 +94,6 @@ Changelog = "https://github.com/cat-imaging/LION/blob/main/CHANGELOG.md"
 standalone = [
     "imageio",  # LION/data_loaders/2deteCT
     "matplotlib",  # LION/evaluation/figures.py
-    "numpy<2.5",  # numpy 2.5 (and above) breaks spgl1 0.0.3 (currently latest version)
     "pandas",  # LION/data_loaders/deteCT.py
     "PyWavelets",  # Wavelet transforms for Numpy, LION/operators/Wavelet2D.py
     "scikit-image",  # LION/metrics
@@ -132,6 +155,7 @@ filterwarnings = [
 markers = [
     "cuda : Tests only to be run when cuda device is available",  # Add argument `-m "not cuda"` to the `pytest` command line to skip tests with this marker
     "tomosipo : Tests that need tomosipo/astra; skipped automatically when tomosipo cannot be imported",
+    "tigre : Tests that need TIGRE with CUDA; skipped automatically when TIGRE cannot be imported or no CUDA device is available",
 ]
 
 # MyPy section

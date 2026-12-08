@@ -131,14 +131,16 @@ def small_gsd_noise_channel():
 
 
 def replace_fdk(monkeypatch, stand_in):
-    """Make LION's ``fdk`` compute ``stand_in(sino, op)``, e.g. without the CT
-    backend. Models keep ``fdk`` itself in their parameters (their initial
-    reconstruction), so its inside is replaced, not the name."""
+    """Make LION's ``fdk`` compute ``stand_in(sino, op)`` for each sample, e.g.
+    without the CT backend. Models keep ``fdk`` itself in their parameters
+    (their initial reconstruction), so its inside is replaced, not the name."""
     import importlib
 
     fdk_module = importlib.import_module("LION.operators.ct.fdk")
     monkeypatch.setattr(
-        fdk_module, "batched_reconstruction", lambda fn, sino, op: stand_in(sino, op)
+        fdk_module,
+        "_fdk_sample",
+        lambda op, y: stand_in(y, op),
     )
 
 
