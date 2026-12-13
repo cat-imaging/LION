@@ -37,6 +37,7 @@ ALGORITHMS = {
         cg_tol=1e-7,
     ),
     "FBS": dict(step_size=None, max_iter=10, noise_level=None),
+    "ProxSkip": dict(step_size=None, prob=0.3, max_iter=10, noise_level=None, seed=0),
 }
 
 
@@ -111,6 +112,8 @@ class PnP(LIONReconstructor):
             return self.forward_backward_splitting(
                 y, x0=x0, verbose=verbose, **settings
             )
+        if algorithm == "ProxSkip":
+            return self.proxskip(y, x0=x0, verbose=verbose, **settings)
         return self.admm_algorithm(y, x0=x0, verbose=verbose, **settings)
 
     # ------------------------------------------------------------------ helpers
@@ -259,6 +262,29 @@ class PnP(LIONReconstructor):
             v = self._apply_prior(x + u, noise_level)
             u = u + (x - v)
         return x
+
+    @torch.no_grad()
+    def proxskip(self,y,step_size=None,prob=0.3,max_iter=10,noise_level=None,seed=0,x0=None,verbose: int = 1,):
+        if not 0 < prob <= 1:
+            raise ValueError(f"Prob must be in (0, 1], not {prob}")
+        if step_size is None:
+            step_size = 1.0 / (self._operator_norm(y.device) ** 2)
+        prox_step = step_size / prob
+
+        x = self.initial_guess(y) if x0 is None else x0
+        h = torch.zeros_like(x)
+        generator = torch.Generator(device="cpu").manual_seed(int(seed))
+        iterator = range(max_iter)
+        if verbose >= 1:
+            iterator = tqdm(iterator, desc=f"ProxSkip iterations (p={prob:g})")
+        for k in iterator:
+            x_hat = x - step_size * (self.op.adjoint(self.op(x) - y) - h)
+            if k == 0 or torch.rand((), generator=generator).item() < prob:
+                x = self._apply_prior(x_hat - prox_step * h, noise_level)
+                h = h + (x - x_hat) / prox_step
+            else:
+                x = x_hat
+        return x    
 
     @staticmethod
     def cite(cite_format="bib"):

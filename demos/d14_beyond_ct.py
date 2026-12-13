@@ -48,7 +48,10 @@ from LION.metrics.psnr import PSNR
 from LION.operators.pcm import PhotocurrentMapOp, Subsampler
 from LION.utils.device import default_device
 
+import time
+
 device = default_device()
+# device = torch.device("mps") # works but need to synchronize to get right time per iteration
 
 J = 7
 N = 2**J
@@ -181,18 +184,40 @@ denoiser.eval()
 def denoise(x):
     return denoiser(x[None, None], noise_level=5 / 255)[0, 0]
 
-
+t1 = time.perf_counter()
 parameters = PnP.default_parameters("ADMM")
 parameters.max_iter = 30
 pnp = PnP(op, denoise, parameters)
 results["PnP-ADMM, DRUNet"] = pnp.reconstruct(y, x0=zero_filled, verbose=0)
-print(f"PnP: {score(results['PnP-ADMM, DRUNet']):.2f} dB")
+print(f"PnP: {score(results['PnP-ADMM, DRUNet']):.2f} dB in {time.perf_counter()-t1:.2f} sec")
+
+
+norm = power_method(op, device=device).item()
+t1 = time.perf_counter()
+parameters = PnP.default_parameters("FBS")
+parameters.max_iter = 100
+parameters.step_size = 1.99 / (norm ** 2)
+pnp = PnP(op, denoise, parameters)
+results["PnP-FBS, DRUNet"] = pnp.reconstruct(y, x0=zero_filled, verbose=0)
+print(f"PnP-FBS: {score(results['PnP-FBS, DRUNet']):.2f} dB in {time.perf_counter()-t1:.2f} sec")
+
+
+t1 = time.perf_counter()
+parameters = PnP.default_parameters("ProxSkip")
+parameters.max_iter = 200
+parameters.prob=0.25
+parameters.step_size = 1.99 / (norm ** 2)
+pnp = PnP(op, denoise, parameters)
+results["PnP-ProxSkip, DRUNet"] = pnp.reconstruct(y, x0=zero_filled, verbose=0)
+print(f"PnP-ProxSkip: {score(results['PnP-ProxSkip, DRUNet']):.2f} dB in {time.perf_counter()-t1:.2f} sec")
+
+
 
 # %%
 # Side by side
 # ------------
 
-fig, axes = plt.subplots(2, 4, figsize=(14, 7.5))
+fig, axes = plt.subplots(3, 3, figsize=(14, 14))
 shown = [("image", image)] + list(results.items())
 for ax in axes.flat:
     ax.axis("off")
