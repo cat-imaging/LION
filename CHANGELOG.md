@@ -112,6 +112,8 @@ Changed). The next release is 1.0.
   in LION", "Datasets" (getting and preparing the data), "Records"
   (`metadata.md`) and the developer guide; eight example scripts; the
   contributor guide; `AGENTS.md`; this changelog and `CITATION.cff`.
+- **Papers using LION**: a page on the site listing papers that used LION,
+  with links, and the paper scripts in LION where there are any (#407).
 - **TDV** (Kobler et al., 2020), the total deep variation network, back in
   `LION.models.learned_regularizer`: Kobler's regulariser (MIT licence) with
   Zakhar Shumaylov's CT data term, as LION had it in 2024, for the
