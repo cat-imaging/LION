@@ -11,6 +11,16 @@ LION's first stable release. From 1.0, a model or experiment saved with 1.0
 loads in any 1.x, and a parameter missing from an older file means the old
 behaviour.
 
+### Added
+
+- Realistic PCM measurement noise through
+  `LION.operators.pcm.photocurrent_add_noise`: integrated ARMA beam
+  fluctuations, drifting bias current and dark noise on positive and
+  negative pattern measurements. The `generate_beam_noise`, `generate_bias_noise`
+  and `generate_dark_noise` functions expose the noise traces;
+  `photocurrent_add_split_measurement_noise` returns individual noisy pattern measurements and
+  their pairwise swap indices.
+
 ## 0.3.0 (8 December 2026)
 
 Since 0.2.0, most of LION has been reviewed, fixed and made consistent; it
