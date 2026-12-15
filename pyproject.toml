@@ -87,6 +87,7 @@ standalone = [
     "PyWavelets",  # Wavelet transforms for Numpy, LION/operators/Wavelet2D.py
     "scikit-image",  # LION/metrics
     "scipy",
+    "statsmodels",  # integrated ARMA beam noise in LION/operators/pcm/pcm_noise.py
     "spgl1",  # SPGL1 solver, imported by LION.classical_algorithms
     "tifffile",  # imageio reads the TIFF files of 2DeteCT and walnuts with it
     "torch>=2.6",  # LION loads model files with weights_only=True, unsafe before 2.6 (CVE-2025-32434)

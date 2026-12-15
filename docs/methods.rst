@@ -334,5 +334,7 @@ photocurrent mapping (``pcm``: Koutsourakis, Thompson and Blakesley, Solar
 RRL, 2021), wavelets, and composite and debiasing operators for sparse
 recovery. Everything above that uses an operator works with any of them that
 defines what it needs (e.g. ``autograd()`` to train through it).
+PCM noise is simulated with
+:func:`LION.operators.pcm.pcm_noise.photocurrent_add_noise`.
 :doc:`tutorials/d14_beyond_ct` uses photocurrent mapping's, with the
 sparse-recovery tools and PnP.
