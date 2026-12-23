@@ -4,3 +4,4 @@
 #
 # Author  : Ander Biguri
 # =============================================================================
+from .photonct_walnuts import PhotonCTWalnutDataset

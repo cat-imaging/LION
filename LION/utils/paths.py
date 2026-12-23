@@ -27,6 +27,7 @@ DATA_FOLDERS = {
     "LION_DATA_PATH": "",
     # as downloaded
     "WALNUT_DATASET_PATH": "raw/walnuts",
+    "PHOTONCT_WALNUTS_DATASET_PATH": "raw/photonct_walnuts",
     "LIDC_IDRI_PATH": "raw/LIDC-IDRI",
     "DETECT_PATH": "raw/2detect",
     # ready for training
