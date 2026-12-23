@@ -1,3 +1,9 @@
+# =============================================================================
+# This file is part of LION library
+# License : GPL-3
+#
+# Author  : Thanh Trung (Troy) Vu
+# =============================================================================
 # %% [markdown]
 # # Plug-and-play ADMM for Photocurrent Mapping image reconstruction
 #
@@ -55,7 +61,7 @@ from LION.operators import CompositeOp, Wavelet2D
 from LION.operators.DebiasOp import debias_ls
 
 # LION imports
-from LION.operators.PhotocurrentMapOp import PhotocurrentMapOp, Subsampler
+from LION.operators.pcm.PhotocurrentMapOp import PhotocurrentMapOp, Subsampler
 from LION.reconstructors.PnP import PnP
 
 GrayscaleImage2D = Float[torch.Tensor, "height width"]
@@ -256,23 +262,19 @@ def denoiser_fn(x: GrayscaleImage2D) -> GrayscaleImage2D:
 def run_pnp_admm(
     pcm_op: PhotocurrentMapOp, pcm_measurement: Measurement1D
 ) -> GrayscaleImage2D:
-    admm_iterations = 100
-    admm_step_size = 1e5
-    cg_max_iter = 100
-    cg_tol = 1e-7
+    parameters = PnP.default_parameters("ADMM")
+    parameters.max_iter = 100
+    parameters.eta = 1e5  # ADMM step size
+    parameters.cg_max_iter = 100
+    parameters.cg_tol = 1e-7
 
     print(
-        f"Running PnP-ADMM reconstruction: {admm_iterations} iterations, cg_max_iter={cg_max_iter}..."
+        f"Running PnP-ADMM reconstruction: {parameters.max_iter} iterations, "
+        f"cg_max_iter={parameters.cg_max_iter}..."
     )
 
-    pnp = PnP(physics=pcm_op, prior_fn=denoiser_fn, algorithm="ADMM")
-    return pnp.admm_algorithm(
-        measurement=pcm_measurement,
-        eta=admm_step_size,
-        max_iter=admm_iterations,
-        cg_max_iter=cg_max_iter,
-        cg_tol=cg_tol,
-    )
+    pnp = PnP(pcm_op, denoiser_fn, parameters)
+    return pnp.reconstruct(pcm_measurement)
 
 
 # %%
@@ -351,8 +353,7 @@ def run_fista_l1(
         max_iter=max_iter,
         tol=tol,
         L=None,
-        verbose=False,
-        progress_bar=True,
+        verbose=True,
     )
 
     # Optional debiasing
@@ -364,7 +365,7 @@ def run_fista_l1(
         support_tol=debias_support_tol,
         max_iter=debias_max_iter,
         tol=debias_tol,
-        progress_bar=True,
+        verbose=True,
     )
 
     # Current map reconstruction
@@ -435,7 +436,7 @@ def run_spgl1(
         support_tol=debias_support_tol,
         max_iter=debias_max_iter,
         tol=debias_tol,
-        progress_bar=True,
+        verbose=True,
     )
 
     # Current map reconstruction

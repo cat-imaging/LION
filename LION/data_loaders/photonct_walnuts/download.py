@@ -1,7 +1,13 @@
+# =============================================================================
+# This file is part of LION library
+# License : GPL-3
+#
+# Author  : Paramveer Singh
+# =============================================================================
 import os
 import urllib.request
 import zipfile
-from LION.utils.paths import PHOTONCT_WALNUTS_DATASET_PATH
+from LION.utils import paths
 
 def download_file(url, dest):
     print(f"Downloading {url} to {dest}...")
@@ -26,7 +32,8 @@ def download_photonct_walnut(index: int):
         # Assuming users will fill the rest if needed or look up the record ID
     }
     
-    PHOTONCT_WALNUTS_DATASET_PATH.mkdir(parents=True, exist_ok=True)
+    dataset_path = paths.PHOTONCT_WALNUTS_DATASET_PATH
+    dataset_path.mkdir(parents=True, exist_ok=True)
     
     if index == 0:
         file_name = "CalibrationTable.zip"
@@ -40,14 +47,14 @@ def download_photonct_walnut(index: int):
         return
         
     url = f"https://zenodo.org/record/{record_id}/files/{file_name}"
-    dest_path = PHOTONCT_WALNUTS_DATASET_PATH / file_name
+    dest_path = dataset_path / file_name
     
     if not dest_path.exists():
         download_file(url, dest_path)
     else:
         print(f"{file_name} already exists.")
     
-    extract_folder = PHOTONCT_WALNUTS_DATASET_PATH
+    extract_folder = dataset_path
     unzip_file(dest_path, extract_folder)
 
 if __name__ == "__main__":

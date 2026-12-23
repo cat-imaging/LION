@@ -1,9 +1,15 @@
+# =============================================================================
+# This file is part of LION library
+# License : GPL-3
+#
+# Author  : Paramveer Singh
+# =============================================================================
 import torch
 from torch.utils.data import Dataset
 import numpy as np
 import os
 import glob
-from LION.utils.paths import PHOTONCT_WALNUTS_DATASET_PATH
+from LION.utils import paths
 
 class PhotonCTWalnutDataset(Dataset):
     """
@@ -30,8 +36,9 @@ class PhotonCTWalnutDataset(Dataset):
         self.n_channel = 2063
         self.n_slice = 505
         
-        self.walnut_path = PHOTONCT_WALNUTS_DATASET_PATH / f"Walnut_{walnut_index}"
-        self.calibration_path = PHOTONCT_WALNUTS_DATASET_PATH / "CalibrationTable"
+        dataset_path = paths.PHOTONCT_WALNUTS_DATASET_PATH
+        self.walnut_path = dataset_path / f"Walnut_{walnut_index}"
+        self.calibration_path = dataset_path / "CalibrationTable"
         
         if self.energy_bin == 'Low':
             self.file_paths_total = sorted(glob.glob(os.path.join(self.walnut_path, "Total", "*.raw")))
