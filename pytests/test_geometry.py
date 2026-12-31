@@ -8,6 +8,7 @@
 check_geometry, saving and loading (including files whose stored spacing
 disagrees with their size and shape)."""
 
+import json
 import os
 import tempfile
 
@@ -176,6 +177,35 @@ def test_round_trip(tmp_path, how):
     ):
         np.testing.assert_allclose(getattr(loaded, name), getattr(geometry, name))
     assert loaded.mode == geometry.mode
+
+
+def test_unknown_setting_is_rejected():
+    """A setting Geometry does not model is refused, not dropped: an offset
+    detector used to reconstruct a different geometry without a word."""
+    with pytest.raises(ValueError, match="offDetector"):
+        fan(offDetector=[0, 100])
+
+    with pytest.raises(ValueError, match="dsO"):
+        Geometry(mode="fan", dsO=500, dsd=1000)
+
+
+def test_load_ignores_settings_a_file_does_not_need(tmp_path):
+    """A file that carries a setting this version does not know still loads."""
+    geometry = fan(
+        image_shape=SHAPE,
+        voxel_size=SPACING,
+        detector_size=DET_SIZE,
+        pixel_size=DET_SPACING,
+    )
+    geometry.save(tmp_path / "geo.json")
+    stored = json.loads((tmp_path / "geo.json").read_text(encoding="utf-8"))
+    stored["offDetector"] = [0.0, 100.0]
+    (tmp_path / "geo.json").write_text(json.dumps(stored), encoding="utf-8")
+
+    loaded = Geometry()
+    loaded.load(tmp_path / "geo.json")
+    np.testing.assert_allclose(loaded.image_shape, geometry.image_shape)
+    assert not hasattr(loaded, "offDetector")
 
 
 def test_geometry_splits_along_its_angles():

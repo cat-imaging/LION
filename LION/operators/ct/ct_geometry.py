@@ -35,6 +35,12 @@ _ARRAY_NAMES = _TRIPLE_NAMES | {"image_pos", "dso", "dsd", "angles"}
 MODES = ("fan", "parallel")
 _RTOL = 1e-6
 
+#: The settings ``Geometry`` reads. Anything else given to ``__init__`` is
+#: rejected: LION would otherwise drop it and reconstruct a different geometry.
+_KNOWN = frozenset(
+    _TRIPLE_NAMES | {"mode", "image_pos", "dso", "dsd", "angles", "backend"}
+)
+
 
 def _triple_values(geometry, triple):
     """The values of a triple that were set (not computed), as a dict."""
@@ -106,6 +112,14 @@ class Geometry(OperatorParameters):
     backend = "tigre"
 
     def __init__(self, **kwargs):
+        unknown = sorted(set(kwargs) - _KNOWN)
+        if unknown:
+            raise ValueError(
+                f"Geometry does not know {', '.join(unknown)}: it would be "
+                f"dropped and the geometry would silently differ from the one "
+                f"asked for. Known settings: {', '.join(sorted(_KNOWN))}."
+            )
+
         # __init__ also runs again on an existing geometry (load()):
         # forget values set before.
         for name in _TRIPLE_NAMES:
@@ -205,7 +219,15 @@ class Geometry(OperatorParameters):
         """Load a geometry saved as JSON (see ``init_from_parameter``)."""
         with open(fname, encoding="utf-8") as f:
             d = json.load(f)
-        self.__init__(**_saved_triples(d))
+        # A file written by an older version can hold settings this one does not
+        # know; loading it is not a caller mistake, so they are dropped here.
+        self.__init__(
+            **{
+                name: value
+                for name, value in _saved_triples(d).items()
+                if name in _KNOWN
+            }
+        )
 
     # PLEASE SOMEONE FIND A SMARTER WAY TO DO THIS
     @classmethod
