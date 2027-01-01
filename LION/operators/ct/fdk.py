@@ -114,7 +114,15 @@ def _parker_weights(angles, n_u: int, du: float, dsd: float, q: float) -> np.nda
     ``ParkerWeight.m``. Summed over the scan, each column's weights times the
     angular step are pi: every ray counts once."""
     alpha = np.arctan((np.arange(n_u) - n_u / 2 + 0.5) * du / dsd)
-    if np.all(np.diff(angles) >= 0):
+    steps = np.diff(angles)
+    if np.any(steps < 0):
+        warnings.warn(
+            f"Parker weights on angles that are not in order: "
+            f"{int(np.count_nonzero(steps < 0))} of {len(steps)} steps go "
+            f"backwards. The fan direction is taken from the majority of the "
+            f"steps; sorting the angles gives them a monotone scan."
+        )
+    if np.count_nonzero(steps >= 0) >= np.count_nonzero(steps < 0):
         alpha = -alpha  # increasing angles, as TIGRE
     delta = abs(alpha[0] - alpha[-1]) / 2  # half the fan angle
     total = abs(angles[0] - angles[-1])

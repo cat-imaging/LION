@@ -193,6 +193,27 @@ def test_parker_weights_count_each_ray_once():
         np.testing.assert_allclose(w.sum(axis=0) * step, np.pi, rtol=1e-2)
 
 
+def test_parker_weights_take_the_direction_from_the_scan():
+    """One view out of order used to flip the weights to the wrong side of the
+    fan, because the direction was taken from every step being forward."""
+    from LION.operators.ct.fdk import _parker_weights
+
+    n_u, du, dsd = 128, 0.8, 1536.0
+    delta = np.arctan((n_u / 2 - 0.5) * du / dsd)
+    ordered = np.linspace(0, np.pi + 2 * delta + 1e-9, 400)
+    swapped = ordered.copy()
+    swapped[[100, 101]] = swapped[[101, 100]]  # one view out of order
+
+    with pytest.warns(UserWarning, match="not in order"):
+        out_of_order = _parker_weights(swapped, n_u, du, dsd, 1.0)
+    in_order = _parker_weights(ordered, n_u, du, dsd, 1.0)
+
+    # The weights follow the angle, so swapping two views swaps their rows.
+    np.testing.assert_allclose(out_of_order[[100, 101]], in_order[[101, 100]])
+    step = ordered[1] - ordered[0]
+    np.testing.assert_allclose(out_of_order.sum(axis=0) * step, np.pi, rtol=1e-2)
+
+
 def fan_geometry():
     voxel = 300 / 64
     return Geometry(
